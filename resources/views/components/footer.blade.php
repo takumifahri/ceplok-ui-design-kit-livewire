@@ -12,6 +12,10 @@
     `copyright` bisa prop atau slot. `socials` berisi array `label`, `url`, dan
     `icon` — markup (mis. hasil svg()) atau nama ikon, mis. `brand-instagram`.
     `fluid` melebarkan isi mengikuti lebar footer (tanpa batas 1280px).
+
+    Warnanya dari token komponen `--color-footer-*` (lihat tokens.css), sama
+    seperti kit React, jadi warna footer bisa ditimpa di CSS aplikasi tanpa
+    menyentuh komponennya.
 --}}
 @props([
     'logo' => null,
@@ -30,7 +34,7 @@
     $menuRows = $menus->chunk(5);
 @endphp
 
-<footer {{ $attributes->class('@container bg-gray-800 text-gray-300') }}>
+<footer {{ $attributes->class('@container bg-footer-surface text-footer-content') }}>
     <div @class(['flex flex-col gap-8 px-6 py-16 @3xl:px-12', $fluid ? 'w-full' : 'mx-auto max-w-7xl'])>
         <div class="flex flex-col gap-7 @3xl:flex-row @3xl:items-center @3xl:gap-12">
             <div class="shrink-0">
@@ -55,7 +59,7 @@
                                     <li>
                                         <a
                                             href="{{ $menu['url'] ?? '#' }}"
-                                            class="rounded text-center transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                                            class="rounded text-center transition-colors hover:text-footer-content-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-footer-content-hover"
                                         >{{ $menu['label'] ?? '' }}</a>
                                     </li>
                                 @endforeach
@@ -68,7 +72,7 @@
             <div></div>
         </div>
 
-        <hr class="border-white/15" />
+        <hr class="border-footer-divider" />
 
         <div class="flex flex-col gap-6 @xl:flex-row @xl:items-center @xl:justify-between">
             @if (Content::filled($copyright))
@@ -85,7 +89,7 @@
                         <li>
                             <a
                                 href="{{ $url }}"
-                                class="block rounded text-gray-400 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                                class="block rounded text-footer-social transition-colors hover:text-footer-content-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-footer-content-hover"
                                 aria-label="{{ $social['label'] ?? 'Media sosial' }}"
                                 @if ($external) target="_blank" rel="noopener noreferrer" @endif
                             >

@@ -143,6 +143,9 @@
     --color-clipboard-prefix: #111928;
     --color-clipboard-tooltip: var(--color-gray-900);
 
+    /* Upload kosong di mode gelap memakai warna khusus dari desain. */
+    --color-upload-empty-surface: #1f2a37;
+
     /*
      * Token semantik field dan kontrol form (Input Field, Select, Text Area,
      * Checkbox, Radio, Toggle, Floating Label).
@@ -621,17 +624,23 @@
 /* Search */
 @theme static {
     --color-search-category-surface: var(--color-gray-100);
+    --color-search-category-border: var(--color-gray-300);
+    --color-search-category-field-surface: var(--color-gray-50);
     --color-search-field-surface: var(--color-gray-50);
 }
 
 [data-theme='dark'] {
     --color-search-category-surface: var(--color-gray-700);
-    --color-search-field-surface: var(--color-gray-600);
+    --color-search-category-border: var(--color-gray-700);
+    --color-search-category-field-surface: var(--color-gray-600);
+    --color-search-field-surface: var(--color-gray-700);
 }
 
 [data-theme='light'],
 .ds-theme-light {
     --color-search-category-surface: var(--color-gray-100);
+    --color-search-category-border: var(--color-gray-300);
+    --color-search-category-field-surface: var(--color-gray-50);
     --color-search-field-surface: var(--color-gray-50);
 }
 
@@ -723,6 +732,53 @@
     --color-breadcrumb-surface: var(--color-gray-100);
     --color-breadcrumb-active: var(--color-gray-900);
     --color-breadcrumb-link-hover: var(--color-primary-700);
+}
+
+/*
+ * Card. Nilainya sama dengan token semantik yang dipakai Card sebelumnya
+ * (surface, border, content, content-subtle, brand), jadi tampilannya tidak
+ * berubah. Dengan token sendiri, warna kartu bisa ditimpa tanpa ikut mengubah
+ * komponen lain yang memakai token semantik yang sama.
+ */
+@theme static {
+    --color-card-surface: #ffffff;
+    --color-card-border: var(--color-gray-200);
+    --color-card-title: var(--color-gray-900);
+    --color-card-description: var(--color-gray-500);
+    --color-card-link: var(--color-primary-600);
+    --color-card-link-hover: var(--color-primary-700);
+}
+
+[data-theme='dark'] {
+    --color-card-surface: var(--color-gray-700);
+    --color-card-border: var(--color-gray-700);
+    --color-card-title: #ffffff;
+    --color-card-description: var(--color-gray-300);
+    --color-card-link: var(--color-primary-400);
+    --color-card-link-hover: var(--color-primary-300);
+}
+
+[data-theme='light'],
+.ds-theme-light {
+    --color-card-surface: #ffffff;
+    --color-card-border: var(--color-gray-200);
+    --color-card-title: var(--color-gray-900);
+    --color-card-description: var(--color-gray-500);
+    --color-card-link: var(--color-primary-600);
+    --color-card-link-hover: var(--color-primary-700);
+}
+
+/*
+ * Footer. Footer selalu gelap, di tema terang maupun gelap, jadi tidak ada
+ * nilai pengganti di `[data-theme]`. Tokennya tetap terpisah supaya warna
+ * footer bisa ditimpa di CSS aplikasi tanpa menyentuh komponennya.
+ */
+@theme static {
+    --color-footer-surface: var(--color-gray-800);
+    --color-footer-content: var(--color-gray-300);
+    --color-footer-content-hover: #ffffff;
+    --color-footer-social: var(--color-gray-400);
+    --color-footer-divider: color-mix(in oklab, #ffffff 15%, transparent);
 }
 
 /*
