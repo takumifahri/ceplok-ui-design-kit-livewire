@@ -80,9 +80,8 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
     kiri.
 - Toolbar `table` mulai 576px: kotak cari kini mengisi sisa ruang sampai 22rem
   dan boleh menyempit sampai 10rem (sebelumnya selalu minimal 22rem), supaya
-  pencarian, Filter Data, dan tombol aksi tetap sebaris. Sengaja berbeda dari
-  kit React, yang membuat tombol aksi turun ke baris kedua di tabel selebar
-  ±800px.
+  pencarian, Filter Data, dan tombol aksi tetap sebaris di tabel selebar
+  ±800px, sama dengan kit React.
 - **Footer `table` disusun ulang** (memutus tampilan lama), sama dengan kit
   React:
   - Pemilih jumlah baris di kiri, Pagination di kanan.
@@ -96,6 +95,24 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   `default` kini gray-600.
 - `table`: tombol aksi baris theme `gray` tone `dark` outline kini bergaris
   gray-500, sebelumnya gray-700, sama dengan kit React.
+- `table` ber-`dark-mode`: tombol aksi baris `variant` outline kini putih
+  (garis dan teks gray-50, hover berlatar putih dengan teks gray-700),
+  mengikuti Button `dark-mode`. Sebelumnya memakai warna theme-nya, mis.
+  primary-700 yang nyaris tak terbaca di baris gray-700. Tombol filled tidak
+  berubah. Sama dengan kit React.
+- Kolom otomatis `table` (tanpa `columns`) kini rata kiri, judul maupun isi
+  selnya. Sebelumnya isi sel di tengah sementara judulnya di kiri. Sama dengan
+  kit React.
+- Kotak cari toolbar `table` kini komponen `search` (platform `compact`,
+  tanpa tombol), bukan kotak buatan sendiri. Rupanya mengikuti Search: tinggi
+  37px (sebelumnya 40px), latar token `search-field-surface`, garis fokus
+  primary-500 tanpa ring, dan disabled berlatar `field-disabled` (sebelumnya
+  diredupkan `opacity-60`). Atribut di `search` tetap diteruskan ke `<input>`,
+  `class` ke pembungkusnya. Sama dengan kit React.
+- Checkbox di panel Filter Data `table` kini platform `default` (kotak 16px,
+  label 14px) di tabel lebar, dan ukuran `mobile` (kotak 14px, label 12px) di
+  rupa mobile (`data-table-mobile`, tabel di bawah 640px). Sebelumnya selalu
+  `mobile`. Sama dengan kit React.
 - Bawaan `dark-mode` pada `badge` kini `null` (ikut Table bila di dalam sel
   Table, selain itu terang). Nilai yang diisi langsung berperilaku sama.
 - `sidebar`: item dropdown profil menerima `attributes` (padanan `onClick`,
@@ -246,6 +263,8 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- `table`: pemilih jumlah baris tidak lagi mencetak atribut HTML `attached`
+  yang tersisa dari prop lama Dropdown (sudah dihapus).
 - `search`: garis tipis `ring-gray-500` mode gelap pada Search berkategori
   kini terlihat utuh. Ring dilukis di lapisan `::after` di atas kategori dan
   field (tanpa tombol cari) dan disembunyikan saat fokus. Search polos juga

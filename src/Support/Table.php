@@ -41,7 +41,10 @@ final class Table
                 default => [],
             };
 
-            $columns = array_map(fn ($key) => ['key' => (string) $key, 'header' => self::humanize((string) $key)], array_keys($fields));
+            // Kolom otomatis rata kiri, judul maupun isinya. Pemakai tidak menulis
+            // `columns`, jadi tidak bisa mengisi `align` sendiri, dan isi yang
+            // ditengahkan di bawah judul rata kiri sulit dipindai.
+            $columns = array_map(fn ($key) => ['key' => (string) $key, 'header' => self::humanize((string) $key), 'align' => 'left'], array_keys($fields));
         }
 
         return array_values(array_map(self::column(...), $columns));

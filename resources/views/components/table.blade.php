@@ -275,6 +275,12 @@
         ],
     ];
 
+    // Tombol aksi outline di tabel `dark-mode` mengikuti Button `dark-mode`:
+    // garis dan teks putih (gray-50), hover berlatar putih. Warna outline per
+    // theme (mis. primary-700) nyaris hilang di atas baris gray-700. Filled
+    // tetap memakai warna theme-nya karena sudah terbaca di permukaan gelap.
+    $darkOutlineAction = 'border border-gray-50 text-gray-50 hover:border-gray-50 hover:bg-white hover:text-gray-700';
+
     $defaultSortIcon = fn (?string $direction) => svg($direction === 'asc' ? 'ceplok-o-chevron-up' : 'ceplok-o-chevron-down', 'size-3.5 shrink-0', ['aria-hidden' => 'true']);
 
     /*
@@ -316,34 +322,32 @@
     $visibleLeafCount = count(array_filter($owners, fn (string $owner) => ! $isHidden($owner)));
     $colspan = max(1, $visibleLeafCount + ($selectable ? 1 : 0));
 
-    // Kotak pencarian: dibuat sendiri, tidak memakai komponen Search, jadi
-    // perubahan di Search tidak menggeser tampilan tabel. Semua atribut di
-    // `search` diteruskan ke <input>-nya, kecuali `class` ke kotaknya.
+    // Kotak pencarian: komponen Search (lihat $searchAttributes di bawah). Semua
+    // atribut di `search` diteruskan ke <input>-nya, kecuali `class` ke kotaknya.
     $sc = is_array($search) ? $search : [];
     $searchPlaceholder = $sc['placeholder'] ?? 'Cari Data';
-    $searchDisabled = ! empty($sc['disabled']);
     $searchInput = new ComponentAttributeBag(Arr::except($sc, ['class', 'type', 'size']));
     $searchInput = $searchInput->merge([
         'placeholder' => $searchPlaceholder,
         // Tanpa label terlihat, pembaca layar memakai placeholder sebagai nama.
         'aria-label' => $searchPlaceholder,
-        'value' => $searchInput->has('value') ? null : Bound::text($searchInput),
     ]);
 
     // Kelas dengan varian container (`@xl:`, `@lg:`) dirakit di sini, bukan di
     // markup, supaya tidak terbaca sebagai direktif Blade.
     $rootClass = '@container overflow-hidden rounded-lg border border-table-border bg-table-surface shadow-sm';
     $searchClass = implode(' ', array_filter([
-        'flex h-10 w-full items-center gap-2 rounded-lg border border-field-border bg-field px-3 text-sm transition-colors',
-        'focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500',
+        'w-full',
         // Mulai 576px kotak cari yang mengalah: mengisi sisa ruang sampai 22rem
         // dan boleh menyempit sampai 10rem, supaya pencarian, Filter, dan tombol
-        // aksi tetap sebaris. Sengaja beda dari React (`@xl:min-w-[22rem]` tetap),
-        // yang membuat tombol aksi turun ke baris kedua di tabel selebar ±800px.
+        // aksi tetap sebaris di tabel selebar ±800px.
         '@xl:w-auto @xl:min-w-40 @xl:max-w-[22rem] @xl:flex-1',
-        $searchDisabled ? 'cursor-not-allowed opacity-60' : null,
         $sc['class'] ?? null,
     ]));
+    // Kotak cari memakai komponen Search form (varian polos `compact`, tanpa
+    // tombol), jadi rupa, fokus, disabled, dan tema gelapnya sama dengan Search
+    // lain. Atribut `search` diteruskan ke <input>-nya, `class` ke pembungkus.
+    $searchAttributes = $searchInput->merge(['class' => $searchClass]);
     // Toolbar sempit: pencarian satu baris penuh, lalu tombol dua per baris dan
     // sama lebar; tombol ganjil terakhir melebar sendiri. Pembungkus `actions`
     // dibuat `contents` supaya tombolnya ikut tata letak ini. Mulai 576px: satu
@@ -352,6 +356,14 @@
     // `<div class="contents">`, jadi tombolnya cucu, bukan anak langsung.
     $toolbarClass = 'flex flex-wrap items-center gap-2 bg-table-toolbar p-4 @xl:gap-4';
     $filterClass = 'grow basis-[40%] @xl:grow-0 @xl:basis-auto';
+    // Checkbox Filter Data: platform `default` (kotak 16px, label 14px) di tabel
+    // lebar, ukuran `mobile` (kotak 14px, label 12px) di rupa mobile, yaitu
+    // saat ceplokTable memasang `data-table-mobile` (< 640px). Platform
+    // Checkbox hanya prop, jadi ukuran mobile ditimpa dari luar lewat selector
+    // anak: kotak = <span> pertama, teks = <label>. Selector atribut, bukan
+    // container query, karena panelnya popover di top layer. React memilih
+    // `platform` langsung dari lebar tabel yang diukur ResizeObserver.
+    $filterCheckboxClass = 'in-data-[table-mobile]:[&>span]:size-3.5 in-data-[table-mobile]:[&>span]:mt-px in-data-[table-mobile]:[&_label]:text-xs';
     $actionsClass = implode(' ', [
         'contents @xl:ml-auto @xl:flex @xl:flex-wrap @xl:items-center @xl:gap-3',
         '[&>:not(dialog)]:grow [&>:not(dialog)]:basis-[40%]',
@@ -403,18 +415,7 @@
     @if ($hasToolbar)
         <div class="{{ $toolbarClass }}">
             @if ($searchOn)
-                <label class="{{ $searchClass }}">
-                    {{ svg('ceplok-o-search', 'size-4 shrink-0 text-content-muted', ['aria-hidden' => 'true']) }}
-                    <input
-                        type="search"
-                        {{ $searchInput->class([
-                            'min-w-0 flex-1 bg-transparent text-content outline-none placeholder:text-content-muted',
-                            'disabled:cursor-not-allowed',
-                            // Tombol silang bawaan type="search" di Chrome/Safari bukan bagian desain.
-                            '[&::-webkit-search-cancel-button]:appearance-none',
-                        ]) }}
-                    />
-                </label>
+                <x-ceplok::search platform="compact" :attributes="$searchAttributes" />
             @endif
 
             @if ($filterOn)
@@ -432,13 +433,14 @@
                                     // Kolom terakhir yang tampil tidak bisa dimatikan, supaya tabel tidak pernah kosong tanpa kolom.
                                     $columnToggle = new ComponentAttributeBag([
                                         'wire:key' => 'kolom-'.$column['key'],
+                                        'class' => $filterCheckboxClass,
                                         'checked' => $visible,
                                         'disabled' => $locked || ($visible && count($visibleTops) === 1),
                                         'x-bind:checked' => "! isHidden({$keyJs})",
                                         'x-on:change' => "toggleColumn({$keyJs}, \$event.target.checked)",
                                     ] + ($locked ? [] : ['x-bind:disabled' => 'isLastVisible('.$keyJs.', '.Js::from($topKeys).')']));
                                 @endphp
-                                <x-ceplok::checkbox platform="mobile" :label="$column['header']" :attributes="$columnToggle" />
+                                <x-ceplok::checkbox :label="$column['header']" :attributes="$columnToggle" />
                             @endforeach
                         </div>
                     </div>
@@ -657,7 +659,7 @@
                                                                 'transition-colors duration-200',
                                                                 'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
                                                                 'disabled:pointer-events-none disabled:opacity-50',
-                                                                $actionColors[$actionTheme][$actionTone][$actionVariant],
+                                                                $darkMode && $actionVariant === 'outline' ? $darkOutlineAction : $actionColors[$actionTheme][$actionTone][$actionVariant],
                                                                 $showLabel ? $actionSize['labeled'] : $actionSize['iconOnly'],
                                                                 $actionRadius,
                                                             ]);
@@ -746,7 +748,7 @@
                         dengan Dropdown lain; <select> bawaan tidak bisa diberi gaya. Tinggi
                         dan sudut tombolnya disamakan dengan Pagination.
                     --}}
-                    <x-ceplok::dropdown attached content-label="Baris per halaman" :items="$pageSizeItems" :dark-mode="$darkMode">
+                    <x-ceplok::dropdown content-label="Baris per halaman" :items="$pageSizeItems" :dark-mode="$darkMode">
                         <x-slot:trigger
                             raw
                             :disabled="$loading"
