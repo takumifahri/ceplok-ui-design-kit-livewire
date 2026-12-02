@@ -49,8 +49,8 @@
     Kolom berupa array (`key`, `header`, `cell`, `actions`, `image`, `file`,
     `children`, `sortable`, `sort-value`, `sort-fn`, `sort-directions`,
     `sort-resettable`, `sort-icon`, `align`, `header-align`, `emphasis`,
-    `width`, `min-width`, `hideable`, `wrap`) — padanan TableColumn dengan nama
-    kebab-case. Nilai per baris berupa closure, mis.
+    `width`, `min-width`, `max-width`, `hideable`, `wrap`) — padanan
+    TableColumn dengan nama kebab-case. Nilai per baris berupa closure, mis.
     `'cell' => fn ($row) => view('badge-status', ['row' => $row])`; aksi
     baris memakai `attributes` (mis. `wire:click`) sebagai ganti onClick.
 
@@ -635,8 +635,26 @@
                                         $stickyClass($i, false),
                                     ]) }}
                                 >
-                                    @if (isset($column['cell']))
-                                        {{ Table::resolve($column['cell'], $row, $index) }}
+                                    @php
+                                        $special = isset($column['actions']) || isset($column['image']) || isset($column['file']);
+                                        // `max-width`: isi dibatasi selebar itu, turun baris paling banyak 2
+                                        // kali, lalu dipotong "…". Batasnya di pembungkus, bukan di <td>,
+                                        // karena max-width pada sel tabel tidak dihormati peramban. Tidak
+                                        // berlaku untuk actions, image, dan file, sama dengan kit React.
+                                        $maxWidth = ! $special && filled($column['max-width'] ?? null) ? (string) $column['max-width'] : null;
+                                    @endphp
+                                    @if (isset($column['cell']) || ! $special)
+                                        @php
+                                            $content = isset($column['cell'])
+                                                ? Table::resolve($column['cell'], $row, $index)
+                                                : Table::format(Table::read($row, $column['key']));
+                                        @endphp
+                                        @if ($maxWidth !== null)
+                                            {{-- Teks lengkap ke `title` hanya bila isinya teks biasa, bukan elemen. --}}
+                                            <div class="line-clamp-2 whitespace-normal break-words" style="max-width: {{ $maxWidth }}" @if (is_string($content)) title="{{ $content }}" @endif>{{ $content }}</div>
+                                        @else
+                                            {{ $content }}
+                                        @endif
                                     @elseif (isset($column['actions']))
                                         <span class="inline-flex items-center justify-center gap-1.5">
                                             @foreach ($column['actions'] as $action)
@@ -726,8 +744,6 @@
                                                 :preview="$column['file']['preview'] ?? true"
                                             />
                                         @endif
-                                    @else
-                                        {{ Table::format(Table::read($row, $column['key'])) }}
                                     @endif
                                 </td>
                             @endforeach

@@ -10,6 +10,11 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- `table`: kunci kolom `max-width`, mis. diisi lebar kolom dari desain
+  (`'16rem'`), sama dengan `maxWidth` di kit React. Teks yang lebih panjang
+  turun baris, paling banyak 2 baris, lalu dipotong "…". Teks lengkapnya
+  disalin ke `title` bila isinya teks biasa, jadi muncul saat kursor
+  diarahkan. Tidak berlaku untuk kolom `actions`, `image`, dan `file`.
 - `breadcrumb`: label dibatasi 12 karakter di mobile dan 17 di desktop
   (`lg`), dengan label lengkap di `title` dan `aria-label`. Bila lebih dari
   dua level tidak muat, plugin Alpine `ceplokBreadcrumb` meringkas level
