@@ -1,12 +1,12 @@
 # Changelog
 
-- Docs Avatar: menambahkan section dan contoh integrasi state pengguna dengan Livewire.
-
 Semua perubahan penting pada `ceplok-ui/design-kit-livewire` dicatat di sini.
 Formatnya mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/)
 dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-03
 
 ### Ditambahkan
 
@@ -74,87 +74,76 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   menang, termasuk `false`. Berbeda dari React: tombol di slot `actions`
   dirender Blade sebelum badan Table, jadi tombol gray di toolbar perlu
   `dark-mode` sendiri.
+- `drawer`: panel off-canvas berbasis `<dialog>`, setara `Drawer` di kit
+  React. Menu disusun lewat `items`, dengan submenu di kunci `children`;
+  posisi empat sisi, ukuran `s` hingga `full`, `dark-mode`, `wire:model`,
+  serta event `close`. Subitem dengan `href` berupa tautan dan tanpa `href`
+  berupa tombol; subitem nonaktif tidak punya tujuan tautan dan memakai
+  `aria-disabled`.
+- `sidebar`: group menu, submenu, logo/mark ringkas, profil pengguna,
+  separator, `dark-mode`, dan event `collapse` untuk integrasi state Livewire.
+  Submenu yang aktif selalu terbuka; saat Sidebar ringkas, parent submenu
+  hanya membuka Sidebar bila event `collapse` didengarkan.
+- `list-view` simple dan article: ukuran responsif, metadata, ikon, dekorasi,
+  badge, aksi, `dark-mode`, dan `action-wire-click` agar tombol aksi item
+  dapat dikendalikan Livewire tanpa membuat seluruh kartu dapat diklik.
+- `timeline`: riwayat kejadian berurutan dengan avatar di sepanjang satu
+  garis, setara `Timeline` di kit React. `platform` `desktop` atau `mobile`,
+  `size` `large` atau `small`, `labels`, dan `dark-mode`. Tiap item memuat
+  `name`, `role`, `time`, `elapsed`, `description`, `details`, `attachments`
+  (dengan `href`, `target`, dan `download`), `status`, `avatar`, dan
+  `initials`. `time` menerima string waktu ISO 8601 dengan jam atau
+  `DateTimeInterface`, dan selalu ditulis dengan format desain, mis.
+  `01 Jan 2026 · 09:05`, di zona waktu nilainya; singkatan bulannya diganti
+  lewat `labels['months']`. Avatar dan status memakai `<x-ceplok::avatar>`
+  dan `<x-ceplok::badge>`; kunci `attributes` pada status diteruskan ke
+  Badge, mis. `['wire:dismiss' => 'tutupStatus(2)']`.
+- `table-of-contents` setara `TableOfContents` di kit React: daftar isi "On
+  this page" 208px dengan scroll-spy, garis brand 2px yang meluncur ke entri
+  aktif, `max-height` yang mengikuti entri aktif, `scroll-container`
+  (selector wadah gulir), `anchor`, `get-href`, `active-id`, dan
+  `dark-mode`. `wire:model` mengikat id entri aktif, dengan event
+  `active-change` dan `item-click`. Judul disembunyikan dengan
+  `:title="false"` (padanan `title={null}`).
+  - `layout` `auto` (bawaan), `list`, atau `drawer`. Dengan `auto`, layar
+    1024px ke atas menampilkan daftar 12px, dan layar yang lebih sempit
+    menampilkan tombol berisi bagian aktif yang membuka Drawer dari kanan
+    dengan entri 14px dan baris 40px. Drawer-nya `<x-ceplok::drawer>`;
+    klik entri menutup Drawer dulu, baru berpindah ke bagiannya.
+  - `drawer-contained`: Drawer berupa panel di dalam pembungkus `relative`
+    terdekat, bukan `<dialog>` yang menutupi layar, untuk pratinjau di
+    dalam bingkai. Escape dan klik latar menutupnya, dan fokus kembali ke
+    tombol pembukanya.
+  - Berbeda dari React, daftar di Drawer selalu dirender, tidak menunggu
+    Drawer pertama kali dibuka, supaya markup dari server sama di setiap
+    render Livewire.
+- `button`: prop `wire-click` memasang `wire:click` dan menonaktifkan tombol
+  selama aksi itu berjalan (`wire:loading.attr="disabled"` dengan
+  `wire:target` yang sama).
+- Token ketebalan huruf `--font-weight-*` (`thin` 100 sampai `black` 900)
+  yang dipakai utility `font-thin` sampai `font-black`.
+- Token komponen `--color-toc-surface`, `--color-timeline-*`, dan
+  `--color-text-area-frame`, yang dipakai komponennya masing-masing.
+- Token `--color-dropdown-*`, `--shadow-dropdown`, `--color-popover-*`,
+  `--color-avatar-*`, `--avatar-profile-*-display`, dan `--color-clipboard-*`,
+  disalin dari kit React. Komponen Livewire belum memakainya, tetapi semuanya
+  sudah tersedia di `:root` untuk aplikasi pemakai.
+- Plugin Alpine `ceplokDrawer`, `ceplokSidebar`, `ceplokSidebarSubmenu`, dan
+  `ceplokTableOfContents`, juga diekspor bernama dari `resources/js/index.js`.
 
 ### Diubah
 
-- `footer` memakai token komponen `--color-footer-*` (`footer-surface`,
-  `footer-content`, `footer-content-hover`, `footer-social`, `footer-divider`)
-  sebagai ganti warna mentah, sama dengan kit React. Tampilannya tidak berubah;
-  warna footer kini bisa ditimpa lewat token di CSS aplikasi.
-- Tampilan mobile `table` (lebar tabel di bawah 576px), sama dengan kit
-  React:
-  - Toolbar: kotak pencarian satu baris penuh, lalu tombol dua per baris
-    dengan lebar sama. Tombol ganjil terakhir melebar penuh. Mulai 576px
-    kembali satu baris. Pembungkus slot `actions` kini `contents` di tabel
-    sempit, jadi tombolnya langsung ikut tata letak toolbar.
-  - Footer: pemilih jumlah baris dan Pagination rata tengah, sebelumnya rata
-    kiri.
-- Toolbar `table` mulai 576px: kotak cari kini mengisi sisa ruang sampai 22rem
-  dan boleh menyempit sampai 10rem (sebelumnya selalu minimal 22rem), supaya
-  pencarian, Filter Data, dan tombol aksi tetap sebaris di tabel selebar
-  ±800px, sama dengan kit React.
-- **Footer `table` disusun ulang** (memutus tampilan lama), sama dengan kit
-  React:
-  - Pemilih jumlah baris di kiri, Pagination di kanan.
-  - Labelnya kini "Menampilkan [n] Data", sebelumnya "Baris per halaman".
-  - Tombol pemilih jumlah baris kini berlatar abu-abu tanpa garis.
-  - Ringkasan "Menampilkan 1–10 dari 50 data" tidak tampil lagi, jadi
-    `pagination.summary` belum berpengaruh.
-- Warna gelap `pagination` (`dark-mode`), sama dengan kit React: kotak nomor
-  gray-700 dengan garis gray-600, sebelumnya gray-800 dengan garis gray-700.
-  Halaman aktif tema `primary` kini primary-900, `purple` kini purple-900,
-  `default` kini gray-600.
-- `table`: tombol aksi baris theme `gray` tone `dark` outline kini bergaris
-  gray-500, sebelumnya gray-700, sama dengan kit React.
-- `table` ber-`dark-mode`: tombol aksi baris `variant` outline kini putih
-  (garis dan teks gray-50, hover berlatar putih dengan teks gray-700),
-  mengikuti Button `dark-mode`. Sebelumnya memakai warna theme-nya, mis.
-  primary-700 yang nyaris tak terbaca di baris gray-700. Tombol filled tidak
-  berubah. Sama dengan kit React.
-- Kolom otomatis `table` (tanpa `columns`) kini rata kiri, judul maupun isi
-  selnya. Sebelumnya isi sel di tengah sementara judulnya di kiri. Sama dengan
-  kit React.
-- Kotak cari toolbar `table` kini komponen `search` (platform `compact`,
-  tanpa tombol), bukan kotak buatan sendiri. Rupanya mengikuti Search: tinggi
-  37px (sebelumnya 40px), latar token `search-field-surface`, garis fokus
-  primary-500 tanpa ring, dan disabled berlatar `field-disabled` (sebelumnya
-  diredupkan `opacity-60`). Atribut di `search` tetap diteruskan ke `<input>`,
-  `class` ke pembungkusnya. Sama dengan kit React.
-- Checkbox di panel Filter Data `table` kini platform `default` (kotak 16px,
-  label 14px) di tabel lebar, dan ukuran `mobile` (kotak 14px, label 12px) di
-  rupa mobile (`data-table-mobile`, tabel di bawah 640px). Sebelumnya selalu
-  `mobile`. Sama dengan kit React.
-- Bawaan `dark-mode` pada `badge` kini `null` (ikut Table bila di dalam sel
-  Table, selain itu terang). Nilai yang diisi langsung berperilaku sama.
-- `sidebar`: item dropdown profil menerima `attributes` (padanan `onClick`,
-  mis. `['wire:click' => 'logout']`), `target`, dan `rel`, setara kit React.
-  `x-on:click` milik pemakai dijalankan sebelum menu ditutup, dan item
-  nonaktif tidak meneruskan aksinya.
-- `drawer`: item dan sub-item menerima `target` dan `rel`; item menerima
-  `collapsible` (chevron tanpa anak). Sub-item tanpa `active` menjadi aktif
-  saat diklik. Prop `close-label` dan `show-close-button` mengatur tombol
-  tutup header. Semuanya setara kit React.
-- `drawer`: status submenu mengikuti kit React. `default-expanded` (kunci
-  `defaultExpanded` pada `items`) mengatur status awal; `expanded` juga
-  menyinkronkan state bila server merender nilai lain. Event
-  `expanded-change` (`detail.expanded`, `detail.label`) dikirim setiap
-  submenu dibuka/ditutup, padanan `onExpandedChange`.
-- `drawer`: slot `after-items`, padanan `afterItems`, untuk konten setelah
-  seluruh `items` di body yang sama.
-- `list-view`: item dan article menerima `target` dan `rel`; `target="_blank"`
-  tanpa `rel` otomatis memakai `rel="noreferrer noopener"`, setara kit React.
-- `list-view`: `pin-attributes` (kunci `pinAttributes` pada `items`),
-  padanan `onPin`, menjadikan lencana pin article tombol (`role="button"`,
-  `tabindex`, hover) yang kliknya tidak diteruskan ke kartu.
-- `list-view`: kunci `content` pada `items` (dan slot pada mode satu item),
-  padanan `children`, menambah isi di kolom teks: di bawah badge (simple)
-  atau di bawah judul (article). Kunci `as` pada `items` mengatur tag
-  kartu, mis. `li` di dalam `as="ul"`, padanan prop `as` ListViewItem.
-  Subkomponen `ListView.Item`/`ListView.Article` sengaja tidak dibuat,
-  supaya List View tetap satu komponen; susun item lewat `items`.
-
-### Diubah
-
+- **Memutus kompatibilitas:** validasi baru menolak pemakaian yang
+  sebelumnya diterima:
+  - `modal` wajib punya nama aksesibel lewat `title`, `aria-label`, atau
+    `aria-labelledby`; variant `popup` tidak memakai `title`.
+  - `modal` menolak listener `close` dan `cancel` milik consumer, karena
+    lifecycle `<dialog>` dikelola Modal.
+  - Slot `trigger` pada `modal`, `dropdown`, dan `popover` menolak `href`
+    dan `as="anchor"`; trigger selalu native `<button>`.
+  - `dropdown` wajib punya tepat satu sumber isi (`items`, `groups`, atau
+    slot bawaan), dan `content-label` wajib diisi bila item memakai
+    `selected`.
 - **Memutus kompatibilitas:** prop pembeda Front Office dan Back Office pada
   `navbar` berganti dari `platform` menjadi `navbar-type`, mengikuti perubahan
   `navbarType` pada kit React. Nama `platform` tetap dipakai komponen yang
@@ -287,6 +276,85 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   desktop dan viewport sempit. Pada viewport sempit, `drawer` hanya menjadi
   shell off-canvas; data menu, profil, logo, status aktif, dan aksinya tetap
   dirender oleh `sidebar`.
+- `footer` memakai token komponen `--color-footer-*` (`footer-surface`,
+  `footer-content`, `footer-content-hover`, `footer-social`, `footer-divider`)
+  sebagai ganti warna mentah, sama dengan kit React. Tampilannya tidak berubah;
+  warna footer kini bisa ditimpa lewat token di CSS aplikasi.
+- Tampilan mobile `table` (lebar tabel di bawah 576px), sama dengan kit
+  React:
+  - Toolbar: kotak pencarian satu baris penuh, lalu tombol dua per baris
+    dengan lebar sama. Tombol ganjil terakhir melebar penuh. Mulai 576px
+    kembali satu baris. Pembungkus slot `actions` kini `contents` di tabel
+    sempit, jadi tombolnya langsung ikut tata letak toolbar.
+  - Footer: pemilih jumlah baris dan Pagination rata tengah, sebelumnya rata
+    kiri.
+- Toolbar `table` mulai 576px: kotak cari kini mengisi sisa ruang sampai 22rem
+  dan boleh menyempit sampai 10rem (sebelumnya selalu minimal 22rem), supaya
+  pencarian, Filter Data, dan tombol aksi tetap sebaris di tabel selebar
+  ±800px, sama dengan kit React.
+- **Footer `table` disusun ulang** (memutus tampilan lama), sama dengan kit
+  React:
+  - Pemilih jumlah baris di kiri, Pagination di kanan.
+  - Labelnya kini "Menampilkan [n] Data", sebelumnya "Baris per halaman".
+  - Tombol pemilih jumlah baris kini berlatar abu-abu tanpa garis.
+  - Ringkasan "Menampilkan 1–10 dari 50 data" tidak tampil lagi, jadi
+    `pagination.summary` belum berpengaruh.
+- Warna gelap `pagination` (`dark-mode`), sama dengan kit React: kotak nomor
+  gray-700 dengan garis gray-600, sebelumnya gray-800 dengan garis gray-700.
+  Halaman aktif tema `primary` kini primary-900, `purple` kini purple-900,
+  `default` kini gray-600.
+- `table`: tombol aksi baris theme `gray` tone `dark` outline kini bergaris
+  gray-500, sebelumnya gray-700, sama dengan kit React.
+- `table` ber-`dark-mode`: tombol aksi baris `variant` outline kini putih
+  (garis dan teks gray-50, hover berlatar putih dengan teks gray-700),
+  mengikuti Button `dark-mode`. Sebelumnya memakai warna theme-nya, mis.
+  primary-700 yang nyaris tak terbaca di baris gray-700. Tombol filled tidak
+  berubah. Sama dengan kit React.
+- Kolom otomatis `table` (tanpa `columns`) kini rata kiri, judul maupun isi
+  selnya. Sebelumnya isi sel di tengah sementara judulnya di kiri. Sama dengan
+  kit React.
+- Kotak cari toolbar `table` kini komponen `search` (platform `compact`,
+  tanpa tombol), bukan kotak buatan sendiri. Rupanya mengikuti Search: tinggi
+  37px (sebelumnya 40px), latar token `search-field-surface`, garis fokus
+  primary-500 tanpa ring, dan disabled berlatar `field-disabled` (sebelumnya
+  diredupkan `opacity-60`). Atribut di `search` tetap diteruskan ke `<input>`,
+  `class` ke pembungkusnya. Sama dengan kit React.
+- Checkbox di panel Filter Data `table` kini platform `default` (kotak 16px,
+  label 14px) di tabel lebar, dan ukuran `mobile` (kotak 14px, label 12px) di
+  rupa mobile (`data-table-mobile`, tabel di bawah 640px). Sebelumnya selalu
+  `mobile`. Sama dengan kit React.
+- Bawaan `dark-mode` pada `badge` kini `null` (ikut Table bila di dalam sel
+  Table, selain itu terang). Nilai yang diisi langsung berperilaku sama.
+- `sidebar`: item dropdown profil menerima `attributes` (padanan `onClick`,
+  mis. `['wire:click' => 'logout']`), `target`, dan `rel`, setara kit React.
+  `x-on:click` milik pemakai dijalankan sebelum menu ditutup, dan item
+  nonaktif tidak meneruskan aksinya.
+- `drawer`: item dan sub-item menerima `target` dan `rel`; item menerima
+  `collapsible` (chevron tanpa anak). Sub-item tanpa `active` menjadi aktif
+  saat diklik. Prop `close-label` dan `show-close-button` mengatur tombol
+  tutup header. Semuanya setara kit React.
+- `drawer`: status submenu mengikuti kit React. `default-expanded` (kunci
+  `defaultExpanded` pada `items`) mengatur status awal; `expanded` juga
+  menyinkronkan state bila server merender nilai lain. Event
+  `expanded-change` (`detail.expanded`, `detail.label`) dikirim setiap
+  submenu dibuka/ditutup, padanan `onExpandedChange`.
+- `drawer`: slot `after-items`, padanan `afterItems`, untuk konten setelah
+  seluruh `items` di body yang sama.
+- `list-view`: item dan article menerima `target` dan `rel`; `target="_blank"`
+  tanpa `rel` otomatis memakai `rel="noreferrer noopener"`, setara kit React.
+- `list-view`: `pin-attributes` (kunci `pinAttributes` pada `items`),
+  padanan `onPin`, menjadikan lencana pin article tombol (`role="button"`,
+  `tabindex`, hover) yang kliknya tidak diteruskan ke kartu.
+- `list-view`: kunci `content` pada `items` (dan slot pada mode satu item),
+  padanan `children`, menambah isi di kolom teks: di bawah badge (simple)
+  atau di bawah judul (article). Kunci `as` pada `items` mengatur tag
+  kartu, mis. `li` di dalam `as="ul"`, padanan prop `as` ListViewItem.
+  Subkomponen `ListView.Item`/`ListView.Article` sengaja tidak dibuat,
+  supaya List View tetap satu komponen; susun item lewat `items`.
+- `text-area` type `editor`: bingkai dan garis pemisah toolbar kini gray-600
+  di tema gelap (sebelumnya gray-300), sesuai desain. Warnanya dari token
+  baru `--color-text-area-frame`, yang tetap gray-300 di tema terang.
+- `button` kini memakai kursor pointer.
 
 ### Diperbaiki
 
@@ -367,77 +435,6 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   `@if="@if"` dan `actionDisabled="actionDisabled"` sebagai atribut.
   `action-click` dan `action-attributes` kini benar-benar sampai ke tombol
   aksinya.
-
-## [0.2.0] - 2026-11-03
-
-### Ditambahkan
-
-- `drawer`: panel off-canvas berbasis `<dialog>`, setara `Drawer` di kit
-  React. Menu disusun lewat `items`, dengan submenu di kunci `children`;
-  posisi empat sisi, ukuran `s` hingga `full`, `dark-mode`, `wire:model`,
-  serta event `close`. Subitem dengan `href` berupa tautan dan tanpa `href`
-  berupa tombol; subitem nonaktif tidak punya tujuan tautan dan memakai
-  `aria-disabled`.
-- `sidebar`: group menu, submenu, logo/mark ringkas, profil pengguna,
-  separator, `dark-mode`, dan event `collapse` untuk integrasi state Livewire.
-  Submenu yang aktif selalu terbuka; saat Sidebar ringkas, parent submenu
-  hanya membuka Sidebar bila event `collapse` didengarkan.
-- `list-view` simple dan article: ukuran responsif, metadata, ikon, dekorasi,
-  badge, aksi, `dark-mode`, dan `action-wire-click` agar tombol aksi item
-  dapat dikendalikan Livewire tanpa membuat seluruh kartu dapat diklik.
-- `timeline`: riwayat kejadian berurutan dengan avatar di sepanjang satu
-  garis, setara `Timeline` di kit React. `platform` `desktop` atau `mobile`,
-  `size` `large` atau `small`, `labels`, dan `dark-mode`. Tiap item memuat
-  `name`, `role`, `time`, `elapsed`, `description`, `details`, `attachments`
-  (dengan `href`, `target`, dan `download`), `status`, `avatar`, dan
-  `initials`. `time` menerima string waktu ISO 8601 dengan jam atau
-  `DateTimeInterface`, dan selalu ditulis dengan format desain, mis.
-  `01 Jan 2026 · 09:05`, di zona waktu nilainya; singkatan bulannya diganti
-  lewat `labels['months']`. Avatar dan status memakai `<x-ceplok::avatar>`
-  dan `<x-ceplok::badge>`; kunci `attributes` pada status diteruskan ke
-  Badge, mis. `['wire:dismiss' => 'tutupStatus(2)']`.
-- `table-of-contents` setara `TableOfContents` di kit React: daftar isi "On
-  this page" 208px dengan scroll-spy, garis brand 2px yang meluncur ke entri
-  aktif, `max-height` yang mengikuti entri aktif, `scroll-container`
-  (selector wadah gulir), `anchor`, `get-href`, `active-id`, dan
-  `dark-mode`. `wire:model` mengikat id entri aktif, dengan event
-  `active-change` dan `item-click`. Judul disembunyikan dengan
-  `:title="false"` (padanan `title={null}`).
-  - `layout` `auto` (bawaan), `list`, atau `drawer`. Dengan `auto`, layar
-    1024px ke atas menampilkan daftar 12px, dan layar yang lebih sempit
-    menampilkan tombol berisi bagian aktif yang membuka Drawer dari kanan
-    dengan entri 14px dan baris 40px. Drawer-nya `<x-ceplok::drawer>`;
-    klik entri menutup Drawer dulu, baru berpindah ke bagiannya.
-  - `drawer-contained`: Drawer berupa panel di dalam pembungkus `relative`
-    terdekat, bukan `<dialog>` yang menutupi layar, untuk pratinjau di
-    dalam bingkai. Escape dan klik latar menutupnya, dan fokus kembali ke
-    tombol pembukanya.
-  - Berbeda dari React, daftar di Drawer selalu dirender, tidak menunggu
-    Drawer pertama kali dibuka, supaya markup dari server sama di setiap
-    render Livewire.
-- `button`: prop `wire-click` memasang `wire:click` dan menonaktifkan tombol
-  selama aksi itu berjalan (`wire:loading.attr="disabled"` dengan
-  `wire:target` yang sama).
-- Token ketebalan huruf `--font-weight-*` (`thin` 100 sampai `black` 900)
-  yang dipakai utility `font-thin` sampai `font-black`.
-- Token komponen `--color-toc-surface`, `--color-timeline-*`, dan
-  `--color-text-area-frame`, yang dipakai komponennya masing-masing.
-- Token `--color-dropdown-*`, `--shadow-dropdown`, `--color-popover-*`,
-  `--color-avatar-*`, `--avatar-profile-*-display`, dan `--color-clipboard-*`,
-  disalin dari kit React. Komponen Livewire belum memakainya, tetapi semuanya
-  sudah tersedia di `:root` untuk aplikasi pemakai.
-- Plugin Alpine `ceplokDrawer`, `ceplokSidebar`, `ceplokSidebarSubmenu`, dan
-  `ceplokTableOfContents`, juga diekspor bernama dari `resources/js/index.js`.
-
-### Diubah
-
-- `text-area` type `editor`: bingkai dan garis pemisah toolbar kini gray-600
-  di tema gelap (sebelumnya gray-300), sesuai desain. Warnanya dari token
-  baru `--color-text-area-frame`, yang tetap gray-300 di tema terang.
-- `button` kini memakai kursor pointer.
-
-### Diperbaiki
-
 - `font-medium` dan `font-semibold` kini tampil 500 dan 600 di Lato. Lato
   2.0 ikut paket (`resources/fonts`, lisensi OFL), salinan persis dari kit
   React, dengan kesembilan ketebalan; Lato dari Google Fonts hanya punya
