@@ -13,8 +13,9 @@
     light dismiss lewat Popover API.
 
     `title` (prop atau slot) mengisi header, slot bawaan mengisi badan.
-    Triggernya slot `trigger`: Button kit dengan atribut slot sebagai props,
-    atau `<button>` polos dengan `raw` — sama seperti Dropdown. Popover
+    Triggernya slot `trigger`: Button kit dalam button mode, atau `<button>`
+    polos dengan `raw`. Kedua jalur menghasilkan satu native `<button>` sebagai
+    root DOM langsung. Popover
     memasang `id`, `aria-controls`, dan `aria-expanded` di trigger; trigger
     tetap butuh nama aksesibel sendiri, mis. `aria-label` pada tombol ikon.
 
@@ -58,6 +59,7 @@
     $triggerAttributes = $triggerSlot
         ->except(['id', 'aria-controls', 'aria-expanded', 'x-bind:aria-expanded', 'x-ref', 'x-on:click'])
         ->merge([
+            'type' => $triggerSlot->get('type', 'button'),
             'id' => $triggerId,
             'aria-controls' => $controls,
             'aria-expanded' => $open ? 'true' : 'false',
@@ -66,7 +68,7 @@
             'x-on:click' => $clickHandler,
         ]);
     $raw = $triggerAttributes->has('raw');
-    if (! $raw && (filled($triggerAttributes->get('href')) || $triggerAttributes->get('as') === 'anchor')) {
+    if (filled($triggerAttributes->get('href')) || $triggerAttributes->get('as') === 'anchor') {
         Prop::violation('Trigger <x-ceplok::popover> harus dirender sebagai <button>; href atau as="anchor" tidak didukung.');
         $triggerAttributes = $triggerAttributes->except(['href', 'as']);
     }
@@ -127,7 +129,7 @@
 
 <div x-data="ceplokPopover" x-modelable="open" data-open="{{ $open ? 'true' : 'false' }}" {{ $wrapper->class('contents') }}>
     @if ($raw)
-        <button {{ $triggerAttributes->except('raw')->merge(['type' => 'button']) }}>{{ $trigger }}</button>
+        <button {{ $triggerAttributes->except('raw') }}>{{ $trigger }}</button>
     @else
         <x-ceplok::button :attributes="$triggerAttributes">{{ $trigger }}</x-ceplok::button>
     @endif

@@ -79,7 +79,10 @@ export default function navbar() {
                 capacityObserver.observe(measurement);
                 for (const item of measurement.children) capacityObserver.observe(item);
             }
-            this.requestDesktopCapacity();
+            // React measures in useLayoutEffect before the first paint. Measure
+            // immediately here as well so Alpine does not keep navigation hidden
+            // for an additional animation frame during initialisation.
+            this.measureDesktopCapacity();
             document.fonts?.ready.then(() => this.requestDesktopCapacity());
         },
         requestDesktopCapacity() {
@@ -104,7 +107,7 @@ export default function navbar() {
             const brand = row?.querySelector(':scope > a');
             const search = row?.querySelector(':scope > [data-navbar-search]');
             const identity = row?.querySelector(':scope > [data-navbar-identity]');
-            if (!row || !header || (this.$root.dataset.navbarPlatform === 'front-office' && !brand) || !overflow) {
+            if (!row || !header || (this.$root.dataset.navbarType === 'front-office' && !brand) || !overflow) {
                 this.capacityReady = false;
                 return;
             }
@@ -114,8 +117,8 @@ export default function navbar() {
             const widths = items.map((item) => item.getBoundingClientRect().width);
             const rowRect = row.getBoundingClientRect();
             const parsedMaximum = Number.parseFloat(rowStyle.maxWidth);
-            const platform = this.$root.dataset.navbarPlatform;
-            const maximumRowWidth = platform === 'front-office'
+            const navbarType = this.$root.dataset.navbarType;
+            const maximumRowWidth = navbarType === 'front-office'
                 ? window.matchMedia('(min-width: 1280px)').matches && Number.isFinite(parsedMaximum)
                     ? Math.max(rowRect.width, Math.min(parsedMaximum, header.clientWidth))
                     : rowRect.width
@@ -134,6 +137,9 @@ export default function navbar() {
             const available = Math.max(0, maximumRowWidth - fixedWidth);
             const allWidth = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, widths.length - 1);
             let visible = widths.length;
+            const previousVisible = this.desktopVisibleCount;
+            const active = document.activeElement?.closest?.('[data-navbar-visible-index], [data-navbar-overflow]');
+            let focusAfterAllocation = null;
             if (allWidth > available + 0.5) {
                 const budget = Math.max(0, available - overflow.getBoundingClientRect().width - gap);
                 let used = 0;
@@ -146,11 +152,28 @@ export default function navbar() {
                 }
             }
             if (visible !== this.desktopVisibleCount) {
+                const focusedIndex = Number(active?.dataset.navbarVisibleIndex);
+                if (active?.dataset.navbarOverflow !== undefined) {
+                    focusAfterAllocation = visible < items.length
+                        ? { type: 'overflow' }
+                        : { type: 'item', index: previousVisible };
+                } else if (Number.isFinite(focusedIndex) && focusedIndex >= visible) {
+                    focusAfterAllocation = { type: 'overflow' };
+                }
                 this.desktopVisibleCount = visible;
                 this.resetOverflow(!this.capacityReady);
                 this.closeOverflowPanel();
+                if (focusAfterAllocation) {
+                    this.$nextTick(() => {
+                        if (focusAfterAllocation.type === 'overflow') {
+                            this.$refs.overflowTrigger?.focus({ preventScroll: true });
+                            return;
+                        }
+                        nav.querySelector(`[data-navbar-visible-index="${focusAfterAllocation.index}"] a, [data-navbar-visible-index="${focusAfterAllocation.index}"] button`)?.focus({ preventScroll: true });
+                    });
+                }
             }
-            this.capacityImpossible = widths.length > 0 && visible === 0;
+            this.capacityImpossible = widths.length > 0 && available + 0.5 < overflow.getBoundingClientRect().width;
             this.capacityReady = true;
         },
         setupOverflowPanel() {

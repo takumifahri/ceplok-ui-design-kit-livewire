@@ -10,6 +10,12 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- `table-of-contents`: menambahkan layout `collapsible` setara kit React,
+  berupa trigger dengan daftar inline tanpa dialog.
+- `navbar`: menyelaraskan dukungan `table-of-contents` khusus Back Office,
+  tema `primary` untuk action `signUp`, metrik trigger mobile/notifikasi,
+  override tema eksplisit, border Search pada tema gelap, pemulihan fokus saat
+  alokasi menu desktop berubah, dan deteksi kapasitas overflow dengan kit React.
 - `breadcrumb`: label dibatasi 12 karakter di mobile dan 17 di desktop
   (`lg`), dengan label lengkap di `title` dan `aria-label`. Bila lebih dari
   dua level tidak muat, plugin Alpine `ceplokBreadcrumb` meringkas level
@@ -67,6 +73,20 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diubah
 
+- **Memutus kompatibilitas:** prop pembeda Front Office dan Back Office pada
+  `navbar` berganti dari `platform` menjadi `navbar-type`, mengikuti perubahan
+  `navbarType` pada kit React. Nama `platform` tetap dipakai komponen yang
+  memilih preset ukuran, seperti Search.
+- `popover`: trigger Button kit dan `raw` kini sama-sama memperoleh
+  `type="button"` secara eksplisit ketika consumer tidak menentukan type,
+  sementara type eksplisit tetap dipertahankan.
+- `dropdown`: atribut Popover dan ARIA pada trigger kini selalu dikelola
+  komponen, sementara `type` eksplisit tetap dihormati dan trigger tanpa type
+  tetap memakai `button`. Posisi panel diperbarui langsung saat scroll,
+  listener global dibersihkan ketika komponen dihancurkan, dan fokus listbox
+  dipertahankan ketika Livewire mengganti item yang sedang aktif. Semantik
+  `content-label` untuk konten kustom tetap memakai `role="group"`, setara kit
+  React terbaru.
 - Token disinkronkan dengan kit React: menambah `--color-upload-empty-surface`
   serta token `card-*`, `footer-*`, dan `table-*`.
 - `sidebar`: avatar profil kini memakai komponen `avatar`, seperti kit React:
@@ -138,7 +158,9 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   dengan React.
 - Kontrak tema `clipboard` diperjelas: prop `dark-mode` tetap menjadi API resmi
   untuk mengaktifkan palet gelap secara lokal. Tanpa prop tersebut, Clipboard
-  mengikuti scope ambient `data-theme`, setara kit React.
+  mengikuti scope ambient `data-theme`, setara kit React. Tombol aksi memakai
+  primary-800 dengan hover primary-700 pada tema gelap, sama seperti Button
+  bertema `primary`.
 - `clipboard` kini mewajibkan `value` dan nama aksesibel melalui `label`,
   `aria-label`, atau `aria-labelledby`; docs, Playground, dan contoh Livewire
   diselaraskan dengan kontrak terbaru kit React.
@@ -186,6 +208,26 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Diperbaiki
 
+- `navbar`: Drawer navigasi Back Office kembali merender `items` ketika tidak
+  memakai `table-of-contents`, dan ikon trigger Drawer mengikuti arah ikon kit
+  React.
+- `modal`: Button action kini mengikuti tema gelap dari pembungkus saat
+  `dark-mode`/`data-theme` tidak diberikan, dan ikon Popup berbentuk `Htmlable`
+  dapat menentukan ukuran serta warnanya sendiri seperti `ReactElement` di kit React.
+- `modal`: trigger kini tetap berupa native `<button>` seperti kit React;
+  `href`/anchor ditolak, tipe bawaan tetap `button`, dan pembukaan dibatalkan
+  ketika handler consumer memanggil `preventDefault()`, tombol `disabled`, atau
+  `aria-disabled="true"`.
+- `modal`: handler klik milik consumer kini dijalankan sebelum handler internal
+  pada trigger dan dialog serta dapat membatalkannya dengan `preventDefault()`.
+  Listener `open-change` dipasang pada root pengirim event, `dark-mode="false"`
+  membentuk boundary terang, dan tema Modal tidak lagi mengubah trigger milik
+  consumer.
+- `navbar`: pengukuran kapasitas menu desktop kini dilakukan langsung saat
+  inisialisasi, sehingga navigasi tidak tertahan tersembunyi satu frame ekstra
+  sebelum tampil.
+- `navbar`: menghapus auto-margin tambahan pada kelompok identity desktop agar
+  jarak menu ke tombol notifikasi mengikuti layout kit React.
 - `search`: garis tipis `ring-gray-500` mode gelap pada Search berkategori
   kini terlihat utuh. Ring dilukis di lapisan `::after` di atas kategori dan
   field (tanpa tombol cari) dan disembunyikan saat fokus. Search polos juga

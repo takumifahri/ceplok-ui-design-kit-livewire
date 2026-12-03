@@ -51,7 +51,10 @@ export default function dropdown(align = 'start', closeOnSelect = true) {
     let frame = 0;
     let follow = 0;
     let resize = null;
+    let mutation = null;
     let restoreFocus = false;
+    let activeRow = null;
+    let stopFollowing = () => {};
 
     return {
         ceplokOpen: false,
@@ -59,12 +62,11 @@ export default function dropdown(align = 'start', closeOnSelect = true) {
         init() {
             const panel = this.ceplokPanel();
             const trigger = this.ceplokTrigger();
-            const selection = panel.getAttribute('role') === 'listbox';
-
-            const onMove = () => this.ceplokRequestPlace();
-            const stopFollowing = () => {
-                window.removeEventListener('scroll', onMove, true);
-                window.removeEventListener('resize', onMove);
+            const onScroll = () => this.ceplokPlace();
+            const onResize = () => this.ceplokRequestPlace();
+            stopFollowing = () => {
+                window.removeEventListener('scroll', onScroll, true);
+                window.removeEventListener('resize', onResize);
                 resize?.disconnect();
                 resize = null;
                 cancelAnimationFrame(follow);
@@ -91,8 +93,9 @@ export default function dropdown(align = 'start', closeOnSelect = true) {
                     stopFollowing();
                     // Ditutup selagi fokus di dalamnya (Escape, klik di luar, atau
                     // sebuah pilihan diambil), jadi fokus kembali ke tombolnya.
-                    if (restoreFocus) trigger.focus();
+                    if (restoreFocus && trigger.isConnected && trigger.getClientRects().length > 0) trigger.focus();
                     restoreFocus = false;
+                    activeRow = null;
                     panel.style.visibility = 'hidden';
                     return;
                 }
@@ -100,9 +103,9 @@ export default function dropdown(align = 'start', closeOnSelect = true) {
                 this.ceplokPlace();
                 panel.style.visibility = 'visible';
                 // `true` supaya guliran pada pembungkus mana pun ikut terdengar.
-                window.addEventListener('scroll', onMove, true);
-                window.addEventListener('resize', onMove);
-                resize = new ResizeObserver(onMove);
+                window.addEventListener('scroll', onScroll, true);
+                window.addEventListener('resize', onResize);
+                resize = new ResizeObserver(onResize);
                 resize.observe(trigger);
                 resize.observe(panel);
 
@@ -121,20 +124,32 @@ export default function dropdown(align = 'start', closeOnSelect = true) {
 
                 // Pada daftar pilihan, fokus jatuh ke baris yang sedang aktif
                 // supaya panah bergerak dari sana, seperti `<select>` bawaan.
-                if (selection) {
+                if (this.ceplokSelection()) {
                     const target = panel.querySelector('[data-baris][aria-selected="true"]:not([aria-disabled="true"])') ?? this.ceplokRows()[0];
-                    (target ?? trigger).focus();
+                    activeRow = target ?? null;
+                    (activeRow ?? trigger).focus();
                 }
             });
 
             // Livewire yang merender ulang selagi panel terbuka mengganti atribut
-            // `style` panel dengan versi server, yang tidak membawa posisinya;
-            // posisinya dipasang lagi sebelum layar sempat digambar.
-            new MutationObserver(() => {
+            // panel dan barisnya. Posisi dipasang kembali, lalu fokus dipindah
+            // ke pilihan pengganti bila baris aktif sudah hilang setelah morph.
+            mutation = new MutationObserver(() => {
                 if (this.ceplokOpen && panel.style.top === '') this.ceplokPlace();
-            }).observe(panel, { attributes: true, attributeFilter: ['style'] });
+                this.ceplokSyncFocus();
+            });
+            mutation.observe(panel, {
+                attributes: true,
+                attributeFilter: ['style', 'role', 'aria-selected', 'aria-disabled'],
+                childList: true,
+                subtree: true,
+            });
 
-            panel.addEventListener('keydown', (event) => this.ceplokKeydown(event, selection));
+            panel.addEventListener('focusin', (event) => {
+                const row = event.target.closest?.('[data-baris]');
+                if (row && panel.contains(row)) activeRow = row;
+            });
+            panel.addEventListener('keydown', (event) => this.ceplokKeydown(event, this.ceplokSelection()));
             panel.addEventListener('keyup', (event) => this.ceplokHoldSpace(event));
             panel.addEventListener('click', (event) => {
                 const row = event.target.closest('[data-baris]');
@@ -144,15 +159,15 @@ export default function dropdown(align = 'start', closeOnSelect = true) {
             // Menu aksi yang baru dibuka belum memindahkan fokus dari tombolnya,
             // jadi ketikan pertama ditangkap di tombol lalu dilanjutkan di panel.
             trigger.addEventListener('keydown', (event) => {
-                if (!event.defaultPrevented && this.ceplokOpen && !selection) this.ceplokCapture(event);
+                if (!event.defaultPrevented && this.ceplokOpen && !this.ceplokSelection()) this.ceplokCapture(event);
             });
             trigger.addEventListener('keyup', (event) => this.ceplokHoldSpace(event));
         },
 
         destroy() {
-            cancelAnimationFrame(follow);
-            cancelAnimationFrame(frame);
-            resize?.disconnect();
+            stopFollowing();
+            mutation?.disconnect();
+            mutation = null;
         },
 
         ceplokTrigger() {
@@ -163,9 +178,33 @@ export default function dropdown(align = 'start', closeOnSelect = true) {
             return this.$root.querySelector(':scope > [popover]');
         },
 
+        ceplokSelection() {
+            return this.ceplokPanel()?.getAttribute('role') === 'listbox';
+        },
+
         /** Baris yang masih bisa dipilih, urut tampilan. */
         ceplokRows() {
             return [...this.ceplokPanel().querySelectorAll('[data-baris]:not([aria-disabled="true"]):not(:disabled)')];
+        },
+
+        /** Menjaga fokus pada daftar pilihan ketika Livewire mengganti baris yang sedang aktif. */
+        ceplokSyncFocus() {
+            if (!this.ceplokOpen || !activeRow) return;
+
+            const panel = this.ceplokPanel();
+            const trigger = this.ceplokTrigger();
+            if (!this.ceplokSelection()) {
+                activeRow = null;
+                if (trigger?.isConnected && trigger.getClientRects().length > 0) trigger.focus();
+                return;
+            }
+
+            const rows = this.ceplokRows();
+            if (activeRow.isConnected && panel.contains(activeRow) && rows.includes(activeRow)) return;
+
+            activeRow = panel.querySelector('[data-baris][aria-selected="true"]:not([aria-disabled="true"])') ?? rows[0] ?? null;
+            if (activeRow) activeRow.focus();
+            else if (trigger?.isConnected && trigger.getClientRects().length > 0) trigger.focus();
         },
 
         /** Menutup panel. Dicek dulu: `hidePopover()` pada panel yang tertutup melempar. */

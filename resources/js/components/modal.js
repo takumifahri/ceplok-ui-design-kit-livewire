@@ -38,7 +38,14 @@ export default function modal() {
             this.$dispatch('open-change', { open: next });
         },
 
-        show() {
+        show(event = null) {
+            const trigger = event?.currentTarget;
+            if (
+                event?.defaultPrevented
+                || trigger?.disabled
+                || trigger?.getAttribute('aria-disabled') === 'true'
+            ) return;
+
             this.request(true);
         },
 

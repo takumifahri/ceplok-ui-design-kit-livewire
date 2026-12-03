@@ -9,10 +9,10 @@
 {{--
     Avatar — lingkaran identitas berisi foto, inisial, atau ilustrasi profil.
     Foto diprioritaskan. Jika kosong atau gagal, `fallback` memilih inisial,
-    ilustrasi female, atau ilustrasi male. `dark-mode` dipertahankan sebagai
-    alias deprecated untuk scope ambient `data-theme="dark"`. Seperti kit
-    React, atribut root dari consumer dapat meng-override role, aria-label,
-    dan data-theme yang dihitung; class tetap digabungkan.
+    ilustrasi female, atau ilustrasi male. `dark-mode` memaksa scope tema
+    `data-theme="dark"`; tanpa prop ini Avatar mengikuti tema ambient. Seperti kit
+    React, atribut root dari consumer dapat meng-override role dan aria-label
+    fallback, serta data-theme yang dihitung; class tetap digabungkan.
 --}}
 @props([
     'src' => null,

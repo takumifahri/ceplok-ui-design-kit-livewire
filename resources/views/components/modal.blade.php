@@ -21,10 +21,10 @@
     `aria-label` sebagai nama aksesibelnya.
     `size` (`s` | `m`) hanya untuk default.
 
-    Pembukanya slot `trigger`, dirender sebagai Button kit dengan atribut slot
-    sebagai props-nya, atau `<button>` polos dengan `raw` — sama seperti
-    Dropdown. `wire:model` atau `x-model` di tag Modal mengendalikan buka-tutup
-    (padanan `open` + `onOpenChange`), dan setiap perubahan mengirim event
+    Pembukanya slot `trigger`, dirender sebagai Button kit dalam button mode
+    dengan atribut slot sebagai props-nya, atau `<button>` polos dengan `raw`.
+    Anchor tidak didukung. `wire:model` atau `x-model` di tag Modal
+    mengendalikan buka-tutup (padanan `open` + `onOpenChange`), dan setiap perubahan mengirim event
     `open-change` (`detail.open`). Dengan pengikatan itu trigger boleh tidak
     ada, mis. Modal yang dibuka dari aksi baris Table. Di dalam Modal,
     `x-on:click="close()"` menutupnya, padanan render function `footer({ close })`.
@@ -38,8 +38,11 @@
     - `close-on-escape` dan `close-on-backdrop` dibawa atribut `data-*` dialog
       supaya ekspresi x-data tetap sama di setiap render.
 
-    `wire:model`, `x-model`, dan `wire:key` dipasang di pembungkus (`contents`);
-    atribut lain diteruskan ke `<dialog>`, seperti di React.
+    `wire:model`, `x-model`, `wire:key`, dan listener `open-change` dipasang di
+    pembungkus (`contents`). Atribut lain diteruskan ke `<dialog>`, kecuali
+    listener native `close` dan `cancel`, yang lifecycle-nya dimiliki Modal.
+    Handler klik consumer dijalankan sebelum handler internal dan dapat
+    membatalkannya dengan `preventDefault()`.
 --}}
 @props([
     'variant' => 'default',
@@ -49,7 +52,7 @@
     'closeOnBackdrop' => true,
     'closeOnEscape' => true,
     'showCloseButton' => true,
-    'darkMode' => false,
+    'darkMode' => null,
     'icon' => '__ceplok_default_popup_icon__',
     'actions' => null,
     'open' => false,
@@ -63,7 +66,8 @@
     $closeOnBackdrop = Prop::bool($closeOnBackdrop, true, 'modal', 'close-on-backdrop');
     $closeOnEscape = Prop::bool($closeOnEscape, true, 'modal', 'close-on-escape');
     $showCloseButton = Prop::bool($showCloseButton, true, 'modal', 'show-close-button');
-    $darkMode = Prop::bool($darkMode, false, 'modal', 'dark-mode');
+    $darkModeExplicit = $darkMode !== null;
+    $darkMode = $darkModeExplicit ? Prop::bool($darkMode, false, 'modal', 'dark-mode') : false;
 
     if ($isPopup && ($size !== null || Content::filled($title))) {
         Prop::violation('<x-ceplok::modal variant="popup"> tidak memakai `size` dan `title`. Beri nama aksesibelnya lewat `aria-label`, lalu susun ikon dan pesannya di slot bawaan.');
@@ -80,9 +84,7 @@
     if (array_diff(array_keys($actions), ['secondary', 'primary', 'danger']) !== []) {
         Prop::violation('<x-ceplok::modal> hanya menerima role action `secondary`, `primary`, dan `danger`.');
     }
-    $popupIcon = $isPopup
-        ? ($icon === '__ceplok_default_popup_icon__' ? svg('ceplok-s-exclamation-circle', '', ['viewBox' => '2 2 20 20']) : $icon)
-        : null;
+    $popupIcon = $isPopup ? $icon : null;
 
     $size = $isPopup ? null : Prop::oneOf(ModalSize::class, $size ?? 's', ModalSize::S, 'modal', 'size');
     $bound = Bound::has($attributes);
@@ -97,16 +99,43 @@
     $hasTitle = ! $isPopup && Content::filled($title);
     $ariaLabel = filled(trim((string) $attributes->get('aria-label'))) ? $attributes->get('aria-label') : null;
     $ariaLabelledBy = filled(trim((string) $attributes->get('aria-labelledby'))) ? $attributes->get('aria-labelledby') : null;
+    if (! $hasTitle && $ariaLabel === null && $ariaLabelledBy === null) {
+        Prop::violation('<x-ceplok::modal> memerlukan nama aksesibel melalui `title`, `aria-label`, atau `aria-labelledby`. Variant popup tidak memakai `title`.');
+    }
+
+    $lifecycleListeners = array_filter(
+        array_keys($attributes->getAttributes()),
+        fn (string $attribute) => preg_match('/^(?:x-on:|@)(?:close|cancel)(?:\.|$)/', $attribute) === 1,
+    );
+    if ($lifecycleListeners !== []) {
+        Prop::violation('<x-ceplok::modal> mengelola lifecycle native `close` dan `cancel`; jangan pasang listener consumer pada event tersebut.');
+    }
+
     $explicitTheme = $attributes->get('data-theme');
+    $themeExplicit = in_array($explicitTheme, ['light', 'dark'], true) || $darkModeExplicit;
     $modalDark = in_array($explicitTheme, ['light', 'dark'], true) ? $explicitTheme === 'dark' : $darkMode;
+    $modalTheme = in_array($explicitTheme, ['light', 'dark'], true)
+        ? $explicitTheme
+        : ($darkModeExplicit ? ($darkMode ? 'dark' : 'light') : null);
     $divider = 'border-[light-dark(var(--color-border),var(--color-border-strong))]';
 
-    $wrapperKeys = array_keys($attributes->whereStartsWith(['wire:model', 'x-model', 'wire:key'])->getAttributes());
+    $wrapperKeys = array_keys($attributes->whereStartsWith([
+        'wire:model',
+        'x-model',
+        'wire:key',
+        'wire:open-change',
+        'x-on:open-change',
+        '@open-change',
+    ])->getAttributes());
     $wrapper = $attributes->only($wrapperKeys);
+    $consumerDialogClick = trim((string) $attributes->get('x-on:click'));
+    $dialogClick = $consumerDialogClick === ''
+        ? 'onClick($event)'
+        : $consumerDialogClick.'; if (!$event.defaultPrevented) onClick($event)';
     $dialog = $attributes
-        ->except([...$wrapperKeys, 'aria-label', 'aria-labelledby', 'open'])
+        ->except([...$wrapperKeys, ...$lifecycleListeners, 'aria-label', 'aria-labelledby', 'open', 'x-on:click'])
         ->merge([
-            'data-theme' => $darkMode ? 'dark' : null,
+            'data-theme' => $modalTheme,
             'aria-label' => $ariaLabel,
             'aria-labelledby' => $ariaLabelledBy ?? ($hasTitle && $ariaLabel === null ? $titleId : null),
             'data-close-on-escape' => $closeOnEscape ? 'true' : 'false',
@@ -127,10 +156,19 @@
         'danger' => ['size' => 'xs', 'variant' => 'filled', 'theme' => 'orange', 'tone' => $modalDark ? 'dark' : 'light'],
     ];
     $secondaryDarkAction = 'border-gray-50! text-gray-50! hover:border-gray-50! hover:bg-white! hover:text-gray-700!';
-    $dangerAction = 'bg-[light-dark(var(--color-orange-600),var(--color-red-700))]! text-white! font-sans font-semibold! leading-[1.5] enabled:hover:bg-[light-dark(var(--color-orange-700),var(--color-red-800))]! focus:ring-[light-dark(var(--color-red-700),var(--color-red-300))]! focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+    $dangerFilledAction = 'bg-[light-dark(var(--color-orange-600),var(--color-red-700))]! text-white! font-sans font-semibold! leading-[1.5] enabled:hover:bg-[light-dark(var(--color-orange-700),var(--color-red-800))]! focus:ring-[light-dark(var(--color-red-700),var(--color-red-300))]! focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+    $dangerOutlineAction = 'border-[light-dark(var(--color-orange-600),var(--color-red-300))]! text-[light-dark(var(--color-orange-600),var(--color-red-300))]! bg-transparent! hover:bg-[light-dark(var(--color-orange-50),var(--color-red-900))]!';
+    $ambientDarkFilledActions = [
+        'primary' => 'in-data-[theme=dark]:bg-primary-800! in-data-[theme=dark]:text-white! in-data-[theme=dark]:hover:bg-primary-700!',
+        'green' => 'in-data-[theme=dark]:bg-green-800! in-data-[theme=dark]:text-white! in-data-[theme=dark]:hover:bg-green-700!',
+        'gray' => 'in-data-[theme=dark]:bg-gray-700! in-data-[theme=dark]:text-white! in-data-[theme=dark]:hover:bg-gray-500!',
+        'purple' => 'in-data-[theme=dark]:bg-purple-800! in-data-[theme=dark]:text-white! in-data-[theme=dark]:hover:bg-purple-700!',
+        'orange' => 'in-data-[theme=dark]:bg-orange-700! in-data-[theme=dark]:text-white! in-data-[theme=dark]:hover:bg-orange-700!',
+        'yellow' => 'in-data-[theme=dark]:bg-yellow-800! in-data-[theme=dark]:text-white! in-data-[theme=dark]:hover:bg-yellow-700!',
+    ];
     $renderedActions = collect(['secondary', 'primary', 'danger'])
         ->filter(fn (string $role) => isset($actions[$role]))
-        ->map(function (string $role) use ($actions, $actionDefaults, $secondaryDarkAction, $dangerAction, $modalDark) {
+        ->map(function (string $role) use ($actions, $actionDefaults, $secondaryDarkAction, $dangerFilledAction, $dangerOutlineAction, $ambientDarkFilledActions, $modalDark, $themeExplicit) {
             $action = (array) $actions[$role];
             if (! array_key_exists('label', $action)) {
                 Prop::violation("<x-ceplok::modal> action `{$role}` memerlukan `label`.");
@@ -151,7 +189,17 @@
                 $buttonAttributes = $buttonAttributes->class($secondaryDarkAction);
             }
             if ($role === 'danger' && ! array_key_exists('theme', $customButtonProps)) {
+                $dangerAction = ($buttonProps['variant'] ?? 'filled') === 'outline'
+                    ? $dangerOutlineAction
+                    : $dangerFilledAction;
                 $buttonAttributes = $buttonAttributes->class($dangerAction);
+            }
+            if (! $themeExplicit && ! ($role === 'danger' && ! array_key_exists('theme', $customButtonProps))) {
+                if (($buttonProps['variant'] ?? 'filled') === 'outline') {
+                    $buttonAttributes = $buttonAttributes->class('in-data-[theme=dark]:border-gray-50! in-data-[theme=dark]:text-gray-50! in-data-[theme=dark]:hover:border-gray-50! in-data-[theme=dark]:hover:bg-white! in-data-[theme=dark]:hover:text-gray-700!');
+                } else {
+                    $buttonAttributes = $buttonAttributes->class($ambientDarkFilledActions[$buttonProps['theme'] ?? 'primary'] ?? 'in-data-[theme=dark]:bg-gray-50! in-data-[theme=dark]:text-gray-700! in-data-[theme=dark]:hover:bg-white!');
+                }
             }
 
             return [
@@ -162,16 +210,23 @@
         });
 
     if ($hasTrigger) {
-        $triggerAttributes = ($trigger->attributes ?? new ComponentAttributeBag)->merge([
+        $triggerSlot = $trigger->attributes ?? new ComponentAttributeBag;
+        $raw = $triggerSlot->has('raw');
+
+        if ($triggerSlot->has('href') || $triggerSlot->get('as') === 'anchor') {
+            Prop::violation('Slot `trigger` pada <x-ceplok::modal> harus menghasilkan native <button>. Gunakan Button kit dalam button mode, atau tambahkan `raw` untuk <button> polos; anchor tidak didukung.');
+        }
+
+        $consumerTriggerClick = trim((string) $triggerSlot->get('x-on:click'));
+        $triggerClick = $consumerTriggerClick === ''
+            ? 'show($event)'
+            : $consumerTriggerClick.'; show($event)';
+        $triggerAttributes = $triggerSlot->except('x-on:click')->merge([
             'aria-haspopup' => 'dialog',
             'aria-expanded' => $open ? 'true' : 'false',
             'x-bind:aria-expanded' => "open ? 'true' : 'false'",
-            'x-on:click' => 'show()',
+            'x-on:click' => $triggerClick,
         ]);
-        $raw = $triggerAttributes->has('raw');
-        if (! $raw && $modalDark && ! $triggerAttributes->has('theme')) {
-            $triggerAttributes = $triggerAttributes->class('bg-gray-50! text-gray-700! hover:bg-white! hover:text-gray-700!');
-        }
     }
 @endphp
 
@@ -189,7 +244,7 @@
         wire:ignore.self
         x-on:cancel="onCancel($event)"
         x-on:close="onNativeClose()"
-        x-on:click="onClick($event)"
+        x-on:click="{{ $dialogClick }}"
         {{ $dialog }}
     >
         <div @class([
@@ -222,15 +277,21 @@
             'min-h-0 flex-1 overflow-y-auto overscroll-y-contain font-sans text-body font-medium text-content-muted',
             $isPopup ? 'px-5 pb-4 pt-5' : 'px-5 py-6',
         ])>
-            @if (Content::filled($popupIcon))
+            @if ($popupIcon !== false && Content::filled($popupIcon))
                 <div class="mb-4 flex shrink-0 justify-center">
-                    <x-ceplok::icon class="size-12! shrink-0 text-feedback-error">
-                        @if (is_string($popupIcon) && str_starts_with($popupIcon, 'ceplok-'))
-                            {{ svg($popupIcon) }}
-                        @else
-                            {{ $popupIcon }}
-                        @endif
-                    </x-ceplok::icon>
+                    @if ($popupIcon === '__ceplok_default_popup_icon__' || is_string($popupIcon))
+                        <x-ceplok::icon class="size-12! shrink-0 text-feedback-error">
+                            @if ($popupIcon === '__ceplok_default_popup_icon__')
+                                {{ svg('ceplok-s-exclamation-circle', '', ['viewBox' => '2 2 20 20']) }}
+                            @elseif (str_starts_with($popupIcon, 'ceplok-'))
+                                {{ svg($popupIcon) }}
+                            @else
+                                {{ $popupIcon }}
+                            @endif
+                        </x-ceplok::icon>
+                    @else
+                        {{ $popupIcon }}
+                    @endif
                 </div>
             @endif
             {{ $slot }}
@@ -250,6 +311,7 @@
                             :variant="$action['buttonProps']['variant']"
                             :theme="$action['buttonProps']['theme']"
                             :tone="$action['buttonProps']['tone']"
+                            :dark-mode="$action['buttonProps']['darkMode'] ?? null"
                             :attributes="$action['attributes']"
                         >{{ $action['label'] }}</x-ceplok::button>
                     @endforeach

@@ -14,7 +14,7 @@
     diwakili `attributes` (wire:click, x-on:click, dan atribut HTML lain).
 --}}
 @props([
-    'platform',
+    'navbarType',
     'brand',
     'items' => [],
     'search' => null,
@@ -23,36 +23,48 @@
     'notificationTrigger' => null,
     'sidebarItems' => [],
     'sidebarUser' => null,
-    'darkMode' => false,
+    'tableOfContents' => null,
+    'darkMode' => null,
     'mobileNavigationOpen' => false,
 ])
 
 @php
-    $platform = is_string($platform) ? $platform : '';
-    if (! in_array($platform, ['front-office', 'back-office'], true)) {
-        Prop::violation('Prop `platform` pada <x-ceplok::navbar> harus `front-office` atau `back-office`.');
+    $navbarType = is_string($navbarType) ? $navbarType : '';
+    if (! in_array($navbarType, ['front-office', 'back-office'], true)) {
+        Prop::violation('Prop `navbar-type` pada <x-ceplok::navbar> harus `front-office` atau `back-office`.');
     }
-    $darkMode = Prop::bool($darkMode, false, 'navbar', 'dark-mode');
+    $darkModeExplicit = $darkMode !== null;
+    $darkMode = $darkModeExplicit ? Prop::bool($darkMode, false, 'navbar', 'dark-mode') : false;
     $bound = Bound::has($attributes);
     $mobileNavigationOpen = Bound::bool($attributes, Prop::bool($mobileNavigationOpen, false, 'navbar', 'mobile-navigation-open'));
     $brand = (array) $brand;
     foreach (['content', 'href', 'ariaLabel'] as $key) {
         if (! array_key_exists($key, $brand)) Prop::violation("Prop `brand` pada <x-ceplok::navbar> memerlukan `{$key}`.");
     }
-    if ($platform === 'front-office' && $account !== null && $guestActions !== null) {
-        Prop::violation('<x-ceplok::navbar platform="front-office"> memakai salah satu `account` atau `guest-actions`.');
+    if ($navbarType === 'front-office' && $account !== null && $guestActions !== null) {
+        Prop::violation('<x-ceplok::navbar navbar-type="front-office"> memakai salah satu `account` atau `guest-actions`.');
     }
-    if ($platform === 'front-office' && $account === null && $notificationTrigger !== null) {
-        Prop::violation('<x-ceplok::navbar platform="front-office"> hanya menerima `notification-trigger` bersama `account`.');
+    if ($navbarType === 'front-office' && $account === null && $notificationTrigger !== null) {
+        Prop::violation('<x-ceplok::navbar navbar-type="front-office"> hanya menerima `notification-trigger` bersama `account`.');
     }
-    if ($platform === 'front-office' && ($sidebarItems !== [] || $sidebarUser !== null)) {
-        Prop::violation('<x-ceplok::navbar platform="front-office"> tidak memakai `sidebar-items` atau `sidebar-user`.');
+    if ($navbarType === 'front-office' && ($sidebarItems !== [] || $sidebarUser !== null)) {
+        Prop::violation('<x-ceplok::navbar navbar-type="front-office"> tidak memakai `sidebar-items` atau `sidebar-user`.');
     }
-    if ($platform === 'back-office' && ($account !== null || $guestActions !== null)) {
-        Prop::violation('<x-ceplok::navbar platform="back-office"> menempatkan identitas pada `sidebar-user`, bukan `account` atau `guest-actions`.');
+    if ($navbarType === 'front-office' && $tableOfContents !== null) {
+        Prop::violation('<x-ceplok::navbar navbar-type="front-office"> tidak memakai `table-of-contents`.');
     }
-    if ($platform === 'back-office' && $search !== null && empty($search['categories'])) {
-        Prop::violation('<x-ceplok::navbar platform="back-office"> memerlukan `search.categories` ketika Search digunakan.');
+    if ($navbarType === 'back-office' && ($account !== null || $guestActions !== null)) {
+        Prop::violation('<x-ceplok::navbar navbar-type="back-office"> menempatkan identitas pada `sidebar-user`, bukan `account` atau `guest-actions`.');
+    }
+    if ($navbarType === 'back-office' && $search !== null && empty($search['categories'])) {
+        Prop::violation('<x-ceplok::navbar navbar-type="back-office"> memerlukan `search.categories` ketika Search digunakan.');
+    }
+    if ($tableOfContents !== null && ! is_array($tableOfContents)) {
+        Prop::violation('Prop `table-of-contents` pada <x-ceplok::navbar> harus array konfigurasi.');
+        $tableOfContents = null;
+    }
+    if ($tableOfContents !== null && ! isset($tableOfContents['items'])) {
+        Prop::violation('Prop `table-of-contents` pada <x-ceplok::navbar> memerlukan `items`.');
     }
     if ($notificationTrigger !== null && ! filled($notificationTrigger['ariaLabel'] ?? null)) {
         Prop::violation('Prop `notification-trigger.ariaLabel` pada <x-ceplok::navbar> wajib diisi.');
@@ -114,7 +126,26 @@
     $navAttributes = $attributes->except([...$wrapperKeys, 'data-theme']);
     $explicitTheme = in_array($attributes->get('data-theme'), ['light', 'dark'], true) ? $attributes->get('data-theme') : null;
     $effectiveDark = $explicitTheme ? $explicitTheme === 'dark' : $darkMode;
-    $navbarTheme = $explicitTheme ?? ($darkMode ? 'dark' : null);
+    $navbarTheme = $explicitTheme ?? ($darkModeExplicit ? ($darkMode ? 'dark' : 'light') : null);
+    $guestButtonDarkMode = $navbarTheme === null ? false : $effectiveDark;
+    $notificationColor = $navbarTheme === null
+        ? 'text-gray-800 in-data-[theme=dark]:text-gray-400'
+        : ($effectiveDark ? 'text-gray-400' : 'text-gray-800');
+    $mobileTriggerColor = $navbarTheme === null
+        ? 'text-content-subtle in-data-[theme=dark]:text-gray-400'
+        : ($effectiveDark ? 'text-gray-400' : 'text-content-subtle');
+    $drawerTriggerColor = $navbarTheme === null
+        ? 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 in-data-[theme=dark]:text-gray-200 in-data-[theme=dark]:hover:bg-gray-700 in-data-[theme=dark]:hover:text-white'
+        : ($effectiveDark ? 'text-gray-200 hover:bg-gray-700 hover:text-white' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700');
+    $searchDarkBorder = $navbarTheme === null
+        ? 'in-data-[theme=dark]:[--color-field-border:var(--color-gray-600)]'
+        : ($effectiveDark ? '[--color-field-border:var(--color-gray-600)]' : '');
+    $ambientOutlineButton = $navbarTheme === null
+        ? 'in-data-[theme=dark]:border-gray-50 in-data-[theme=dark]:text-gray-50 in-data-[theme=dark]:hover:border-gray-50 in-data-[theme=dark]:hover:bg-white in-data-[theme=dark]:hover:text-gray-700'
+        : '';
+    $ambientFilledButton = $navbarTheme === null
+        ? 'in-data-[theme=dark]:bg-primary-800 in-data-[theme=dark]:text-white in-data-[theme=dark]:hover:bg-primary-700'
+        : '';
 
     $toDropdownItems = function (array $children): array {
         return array_map(function (array $item): array {
@@ -133,7 +164,7 @@
         }, $children);
     };
     $accountItems = $account ? $toDropdownItems((array) ($account['items'] ?? [])) : [];
-    $mobileItems = $platform === 'back-office' ? $sidebarItems : $items;
+    $mobileItems = $navbarType === 'back-office' ? $sidebarItems : $items;
     $mobileSidebarItems = array_map(function (array $item): array {
         $children = array_map(function (array $child): array {
             $attributes = (array) ($child['attributes'] ?? []);
@@ -161,7 +192,7 @@
             'children' => $children,
         ], fn ($value) => $value !== null && $value !== false && $value !== []);
     }, $mobileItems);
-    $mobileSidebarUser = $platform === 'back-office'
+    $mobileSidebarUser = $navbarType === 'back-office'
         ? $sidebarUser
         : ($account ? array_merge($account, ['profileLabel' => $account['description'] ?? 'Lihat Profil']) : null);
     $drawerDestinationAttributes = function (array $item): array {
@@ -201,11 +232,12 @@
         ], fn ($value) => $value !== null && $value !== false && $value !== []);
     }, $items);
     $hasMobileNavigation = $mobileSidebarItems !== [] || $mobileSidebarUser !== null || $guestActions !== null;
-    $hasMobileDrawer = $platform === 'back-office' && $drawerItems !== [];
-    $desktopItemPadding = $platform === 'back-office'
+    $tocItems = (array) ($tableOfContents['items'] ?? []);
+    $hasMobileDrawer = $navbarType === 'back-office' && ($drawerItems !== [] || $tocItems !== []);
+    $desktopItemPadding = $navbarType === 'back-office'
         ? 'px-[clamp(6px,calc(2.495192px+0.480769cqw),8px)]'
         : 'px-[clamp(6px,calc(1.07692px+0.480769vw),8px)]';
-    $desktopNavigationGap = $platform === 'back-office'
+    $desktopNavigationGap = $navbarType === 'back-office'
         ? 'gap-[clamp(4px,calc(-3.009615px+0.961538cqw),8px)]'
         : 'gap-[clamp(4px,calc(-5.84615px+0.961538vw),8px)]';
     $currentDisclosureIds = collect($items)
@@ -219,20 +251,20 @@
     x-data="ceplokNavbar"
     x-modelable="mobileOpen"
     data-open="{{ $mobileNavigationOpen ? 'true' : 'false' }}"
-    data-navbar-platform="{{ $platform }}"
+    data-navbar-type="{{ $navbarType }}"
     data-navbar-item-count="{{ count($items) }}"
     data-navbar-current-disclosures='@json($currentDisclosureIds)'
     {{ $wrapper->class('contents') }}
 >
     <header
-        {{ $navAttributes->class(['relative z-30 border-b border-border bg-surface text-content', '[container-type:inline-size]' => $platform === 'back-office'])->merge($navbarTheme ? ['data-theme' => $navbarTheme] : []) }}
+        {{ $navAttributes->class(['border-b border-border bg-surface text-content', '[container-type:inline-size]' => $navbarType === 'back-office'])->merge($navbarTheme ? ['data-theme' => $navbarTheme] : []) }}
     >
         <div @class([
             'hidden min-h-[93px] items-center lg:flex',
-            'mx-auto gap-[clamp(12px,calc(-37.2308px+4.80769vw),32px)] w-[calc(100%-clamp(40px,calc(-19.07692px+5.76924vw),64px))] max-w-[1280px] xl:w-max xl:min-w-[min(1280px,calc(100%-clamp(40px,calc(-19.07692px+5.76924vw),64px)))] xl:max-w-[min(1320px,calc(100%-clamp(40px,calc(-19.07692px+5.76924vw),64px)))]' => $platform === 'front-office',
-            'w-full gap-[clamp(12px,calc(-23.03846px+4.807692cqw),32px)] px-8' => $platform === 'back-office',
+            'mx-auto gap-[clamp(12px,calc(-37.2308px+4.80769vw),32px)] w-[calc(100%-clamp(40px,calc(-19.07692px+5.76924vw),64px))] max-w-[1280px] xl:w-max xl:min-w-[min(1280px,calc(100%-clamp(40px,calc(-19.07692px+5.76924vw),64px)))] xl:max-w-[min(1320px,calc(100%-clamp(40px,calc(-19.07692px+5.76924vw),64px)))]' => $navbarType === 'front-office',
+            'w-full gap-[clamp(12px,calc(-23.03846px+4.807692cqw),32px)] px-8' => $navbarType === 'back-office',
         ])>
-            @if ($platform === 'front-office')
+            @if ($navbarType === 'front-office')
                 <a href="{{ $brand['href'] }}" aria-label="{{ $brand['ariaLabel'] }}" class="shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
                     {{ $brand['content'] }}
                 </a>
@@ -240,9 +272,10 @@
 
             @if ($search)
                 <div data-navbar-search @class([
+                    $searchDarkBorder,
                     'hidden w-full lg:block',
-                    'min-w-[180px] w-[348px] max-w-[348px] flex-[0_1_348px]' => $platform === 'front-office',
-                    'min-w-[360px] w-[420px] max-w-[480px] flex-[0_1_420px]' => $platform === 'back-office',
+                    'min-w-[180px] w-[348px] max-w-[348px] flex-[0_1_348px]' => $navbarType === 'front-office',
+                    'min-w-[360px] w-[420px] max-w-[480px] flex-[0_1_420px]' => $navbarType === 'back-office',
                 ]) @if (array_key_exists('darkMode', $search)) data-theme="{{ $search['darkMode'] ? 'dark' : 'light' }}" @endif>
                     <x-ceplok::search
                         :label="$search['label'] ?? null"
@@ -253,7 +286,7 @@
                         :platform="$search['platform'] ?? 'compact'"
                         :application="$search['application'] ?? 'default'"
                         :dark-mode="$search['darkMode'] ?? $effectiveDark"
-                        :show-button="$search['showButton'] ?? ($platform === 'back-office')"
+                        :show-button="$search['showButton'] ?? ($navbarType === 'back-office')"
                         :categories="$search['categories'] ?? null"
                         :category-placeholder="$search['categoryPlaceholder'] ?? 'Kategori'"
                         :category="$search['category'] ?? null"
@@ -279,7 +312,7 @@
                         $disabled = !empty($item['disabled']);
                         $base = 'inline-flex items-center rounded '.$desktopItemPadding.' py-1.5 text-base font-semibold leading-6 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
                     @endphp
-                    <li data-navbar-primary-item="{{ $index }}" x-show="desktopVisibleCount > {{ $index }}">
+                    <li data-navbar-primary-item="{{ $index }}" data-navbar-visible-index="{{ $index }}" x-show="desktopVisibleCount > {{ $index }}">
                     @if ($type === 'disclosure')
                         <x-ceplok::dropdown align="center" close-on-select :dark-mode="$effectiveDark" :items="$toDropdownItems((array) ($item['children'] ?? []))">
                             <x-slot:trigger raw :disabled="$disabled" class="{{ $base }} gap-1 {{ $disabled ? 'cursor-not-allowed opacity-50' : 'hover:text-brand-hover' }}">
@@ -310,7 +343,7 @@
                             content-class="w-[min(clamp(240px,21vw,304px),calc(100vw-48px))] p-2"
                             :dark-mode="$effectiveDark"
                         >
-                            <x-slot:trigger raw class="inline-flex items-center gap-1 whitespace-nowrap rounded {{ $desktopItemPadding }} py-1.5 text-base font-semibold leading-6 text-content transition-colors hover:text-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                            <x-slot:trigger raw x-ref="overflowTrigger" class="inline-flex items-center gap-1 whitespace-nowrap rounded {{ $desktopItemPadding }} py-1.5 text-base font-semibold leading-6 text-content transition-colors hover:text-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                                 Lainnya
                                 <x-ceplok-o-chevron-down class="size-4" />
                             </x-slot:trigger>
@@ -452,24 +485,24 @@
                 <span x-show="capacityReady && capacityImpossible" role="status" class="sr-only">Kapasitas Navbar tidak cukup untuk menampilkan pemicu navigasi lainnya tanpa tumpang tindih.</span>
             </nav>
 
-            @if ($notificationTrigger || ($platform === 'front-office' && ($account || $guestActions)))
+            @if ($notificationTrigger || ($navbarType === 'front-office' && ($account || $guestActions)))
             <div
                 data-navbar-identity
                 @class([
-                    'ml-auto flex shrink-0 items-center',
+                    'flex shrink-0 items-center',
                     'gap-3' => (bool) ($account || $notificationTrigger),
                     'gap-[clamp(8px,calc(-51.0769px+5.76923vw),32px)]' => ! $account && ! $notificationTrigger && (bool) $guestActions,
                 ])
             >
                 @if ($notificationTrigger)
                     @php $notificationAttributes = new ComponentAttributeBag($notificationTrigger['attributes'] ?? []); @endphp
-                    <button type="{{ $notificationTrigger['type'] ?? 'button' }}" aria-label="{{ $notificationTrigger['ariaLabel'] ?? 'Notifikasi' }}" {{ $notificationAttributes->except('type')->class('relative inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-content transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand') }}>
+                    <button type="{{ $notificationTrigger['type'] ?? 'button' }}" aria-label="{{ $notificationTrigger['ariaLabel'] ?? 'Notifikasi' }}" {{ $notificationAttributes->except('type')->class('relative inline-flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand '.$notificationColor) }}>
                         <svg viewBox="0 0 24 24" fill="currentColor" class="size-6" aria-hidden="true"><path d="M12 22a2.4 2.4 0 0 0 2.3-1.7H9.7A2.4 2.4 0 0 0 12 22Zm7-5-2-2.4V10a5 5 0 0 0-4-4.9V4a1 1 0 1 0-2 0v1.1A5 5 0 0 0 7 10v4.6L5 17v1h14v-1Z" /></svg>
                         @if (isset($notificationTrigger['badge']))<span class="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-feedback-error px-1 text-center text-[10px] leading-4 text-white">{{ $notificationTrigger['badge'] }}</span>@endif
                     </button>
                 @endif
 
-                @if ($platform === 'front-office' && $account)
+                @if ($navbarType === 'front-office' && $account)
                     @if ($accountItems)
                         <x-ceplok::dropdown align="end" close-on-select :dark-mode="$effectiveDark" :items="$accountItems">
                             <x-slot:trigger raw aria-label="Buka menu akun {{ $account['name'] }}" class="inline-flex shrink-0 items-center gap-2 rounded-lg p-1 text-left hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
@@ -484,18 +517,18 @@
                             <span class="hidden text-sm font-semibold sm:block">{{ $account['name'] }}</span>
                         </div>
                     @endif
-                @elseif ($platform === 'front-office' && $guestActions)
-                    <x-ceplok::button size="base" variant="outline" :left-icon="svg('ceplok-o-arrow-right-to-bracket')" :href="$guestActions['signIn']['href']" :attributes="new ComponentAttributeBag($guestActions['signIn']['attributes'] ?? [])" class="in-data-[theme=dark]:[--color-primary-700:var(--color-gray-200)] in-data-[theme=dark]:[--color-primary-50:var(--color-gray-600)]">{{ $guestActions['signIn']['label'] }}</x-ceplok::button>
+                @elseif ($navbarType === 'front-office' && $guestActions)
+                    <x-ceplok::button size="base" variant="outline" :dark-mode="$guestButtonDarkMode" :left-icon="svg('ceplok-o-arrow-right-to-bracket')" :href="$guestActions['signIn']['href']" :attributes="new ComponentAttributeBag($guestActions['signIn']['attributes'] ?? [])" :class="$ambientOutlineButton">{{ $guestActions['signIn']['label'] }}</x-ceplok::button>
                     @if (!empty($guestActions['signUp']))
-                        <x-ceplok::button size="base" :left-icon="svg('ceplok-o-edit')" :href="$guestActions['signUp']['href']" :attributes="new ComponentAttributeBag($guestActions['signUp']['attributes'] ?? [])">{{ $guestActions['signUp']['label'] }}</x-ceplok::button>
+                        <x-ceplok::button size="base" theme="primary" :dark-mode="$guestButtonDarkMode" :left-icon="svg('ceplok-o-edit')" :href="$guestActions['signUp']['href']" :attributes="new ComponentAttributeBag($guestActions['signUp']['attributes'] ?? [])" :class="$ambientFilledButton">{{ $guestActions['signUp']['label'] }}</x-ceplok::button>
                     @endif
                 @endif
             </div>
             @endif
         </div>
 
-        @if ($platform === 'front-office')
-            <div class="w-full px-4 py-4 sm:px-5 lg:hidden">
+        @if ($navbarType === 'front-office')
+            <div @class(['w-full px-4 py-4 sm:px-5 lg:hidden', $searchDarkBorder])>
                 <div class="flex min-h-10 items-center gap-3">
                     <a href="{{ $brand['href'] }}" aria-label="{{ $brand['ariaLabel'] }}" class="shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
                         {{ $brand['content'] }}
@@ -503,8 +536,8 @@
                     <div class="ml-auto flex items-center gap-3">
                         @if ($notificationTrigger)
                             @php $mobileNotificationAttributes = new ComponentAttributeBag($notificationTrigger['attributes'] ?? []); @endphp
-                            <button type="{{ $notificationTrigger['type'] ?? 'button' }}" aria-label="{{ $notificationTrigger['ariaLabel'] ?? 'Notifikasi' }}" {{ $mobileNotificationAttributes->except('type')->class('relative inline-flex size-9 items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-surface-subtle hover:text-content focus-visible:outline-2 focus-visible:outline-brand') }}>
-                                <svg viewBox="0 0 24 24" fill="currentColor" class="size-5" aria-hidden="true"><path d="M12 22a2.4 2.4 0 0 0 2.3-1.7H9.7A2.4 2.4 0 0 0 12 22Zm7-5-2-2.4V10a5 5 0 0 0-4-4.9V4a1 1 0 1 0-2 0v1.1A5 5 0 0 0 7 10v4.6L5 17v1h14v-1Z" /></svg>
+                            <button type="{{ $notificationTrigger['type'] ?? 'button' }}" aria-label="{{ $notificationTrigger['ariaLabel'] ?? 'Notifikasi' }}" {{ $mobileNotificationAttributes->except('type')->class('relative inline-flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand '.$notificationColor) }}>
+                                <svg viewBox="0 0 24 24" fill="currentColor" class="size-6" aria-hidden="true"><path d="M12 22a2.4 2.4 0 0 0 2.3-1.7H9.7A2.4 2.4 0 0 0 12 22Zm7-5-2-2.4V10a5 5 0 0 0-4-4.9V4a1 1 0 1 0-2 0v1.1A5 5 0 0 0 7 10v4.6L5 17v1h14v-1Z" /></svg>
                                 @if (isset($notificationTrigger['badge']))<span class="absolute right-0 top-0 min-w-4 rounded-full bg-feedback-error px-1 text-center text-[10px] leading-4 text-white">{{ $notificationTrigger['badge'] }}</span>@endif
                             </button>
                         @endif
@@ -515,7 +548,7 @@
                             <button
                                 x-ref="mobileTrigger"
                                 type="button"
-                                class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-surface-subtle hover:text-content focus-visible:outline-2 focus-visible:outline-brand"
+                                class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-surface-subtle hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand {{ $mobileTriggerColor }}"
                                 x-bind:aria-label="mobileOpen ? 'Tutup navigasi utama' : 'Buka navigasi utama'"
                                 aria-haspopup="dialog"
                                 aria-controls="{{ $mobileId }}"
@@ -558,7 +591,7 @@
                     <button
                         x-ref="mobileTrigger"
                         type="button"
-                        class="col-start-1 row-start-1 inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-surface-subtle hover:text-content focus-visible:outline-2 focus-visible:outline-brand"
+                        class="col-start-1 row-start-1 inline-flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-surface-subtle hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand {{ $mobileTriggerColor }}"
                         x-bind:aria-label="mobileOpen ? 'Tutup navigasi utama' : 'Buka navigasi utama'"
                         aria-haspopup="dialog"
                         aria-controls="{{ $mobileId }}"
@@ -572,7 +605,7 @@
                     {{ $brand['content'] }}
                 </a>
                 @if ($search)
-                    <div class="col-span-4 row-start-2 min-w-0 min-[576px]:col-span-1 min-[576px]:col-start-3 min-[576px]:row-start-1" @if (array_key_exists('darkMode', $search)) data-theme="{{ $search['darkMode'] ? 'dark' : 'light' }}" @endif>
+                    <div class="col-span-4 row-start-2 min-w-0 min-[576px]:col-span-1 min-[576px]:col-start-3 min-[576px]:row-start-1 {{ $searchDarkBorder }}" @if (array_key_exists('darkMode', $search)) data-theme="{{ $search['darkMode'] ? 'dark' : 'light' }}" @endif>
                         <x-ceplok::search
                             :label="$search['label'] ?? null"
                             :helper-text="$search['helperText'] ?? null"
@@ -594,8 +627,8 @@
                 @endif
                 @if ($notificationTrigger)
                     @php $mobileNotificationAttributes = new ComponentAttributeBag($notificationTrigger['attributes'] ?? []); @endphp
-                    <button type="{{ $notificationTrigger['type'] ?? 'button' }}" aria-label="{{ $notificationTrigger['ariaLabel'] ?? 'Notifikasi' }}" {{ $mobileNotificationAttributes->except('type')->class('relative col-start-3 row-start-1 inline-flex size-9 items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-surface-subtle hover:text-content focus-visible:outline-2 focus-visible:outline-brand min-[576px]:col-start-4') }}>
-                        <svg viewBox="0 0 24 24" fill="currentColor" class="size-5" aria-hidden="true"><path d="M12 22a2.4 2.4 0 0 0 2.3-1.7H9.7A2.4 2.4 0 0 0 12 22Zm7-5-2-2.4V10a5 5 0 0 0-4-4.9V4a1 1 0 1 0-2 0v1.1A5 5 0 0 0 7 10v4.6L5 17v1h14v-1Z" /></svg>
+                    <button type="{{ $notificationTrigger['type'] ?? 'button' }}" aria-label="{{ $notificationTrigger['ariaLabel'] ?? 'Notifikasi' }}" {{ $mobileNotificationAttributes->except('type')->class('relative col-start-3 row-start-1 inline-flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand min-[576px]:col-start-4 '.$notificationColor) }}>
+                        <svg viewBox="0 0 24 24" fill="currentColor" class="size-6" aria-hidden="true"><path d="M12 22a2.4 2.4 0 0 0 2.3-1.7H9.7A2.4 2.4 0 0 0 12 22Zm7-5-2-2.4V10a5 5 0 0 0-4-4.9V4a1 1 0 1 0-2 0v1.1A5 5 0 0 0 7 10v4.6L5 17v1h14v-1Z" /></svg>
                         @if (isset($notificationTrigger['badge']))<span class="absolute right-0 top-0 min-w-4 rounded-full bg-feedback-error px-1 text-center text-[10px] leading-4 text-white">{{ $notificationTrigger['badge'] }}</span>@endif
                     </button>
                 @endif
@@ -604,16 +637,18 @@
                         x-ref="drawerTrigger"
                         type="button"
                         aria-label="Buka navigasi Navbar"
+                        aria-haspopup="dialog"
                         aria-controls="{{ $id }}-drawer"
                         x-bind:aria-expanded="drawerOpen ? 'true' : 'false'"
                         x-on:click="toggleDrawer()"
                         @class([
-                            'row-start-1 inline-flex size-9 items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-surface-subtle hover:text-content focus-visible:outline-2 focus-visible:outline-brand',
+                            'row-start-1 inline-flex size-9 shrink-0 items-center justify-center rounded-lg p-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600',
+                            $drawerTriggerColor,
                             'col-start-4 min-[576px]:col-start-5' => (bool) $notificationTrigger,
                             'col-start-3 min-[576px]:col-start-4' => ! $notificationTrigger,
                         ])
                     >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="size-5" aria-hidden="true"><path stroke-linecap="round" stroke-width="1.8" d="M5 6h14M9 12h10M5 18h14" /></svg>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="size-5" aria-hidden="true"><path stroke-linecap="round" stroke-width="1.8" d="M5 7h14M5 12h14M5 17h10" /></svg>
                     </button>
                 @endif
             </div>
@@ -635,21 +670,25 @@
                 <x-slot:logo>
                     <a href="{{ $brand['href'] }}" aria-label="{{ $brand['ariaLabel'] }}">{{ $brand['content'] }}</a>
                 </x-slot:logo>
-                @if ($platform === 'front-office' && $guestActions)
+                @if ($navbarType === 'front-office' && $guestActions)
                     <x-slot:footer>
                         <div class="grid gap-2">
                             <x-ceplok::button
                                 variant="outline"
+                                :dark-mode="$guestButtonDarkMode"
                                 :left-icon="svg('ceplok-o-arrow-right-to-bracket')"
                                 :href="$guestActions['signIn']['href']"
                                 :attributes="(new ComponentAttributeBag($guestActions['signIn']['attributes'] ?? []))->merge(['data-navbar-mobile-guest' => ''])"
-                                class="in-data-[theme=dark]:[--color-primary-700:var(--color-gray-200)] in-data-[theme=dark]:[--color-primary-50:var(--color-gray-600)]"
+                                :class="$ambientOutlineButton"
                             >{{ $guestActions['signIn']['label'] }}</x-ceplok::button>
                             @if (!empty($guestActions['signUp']))
                                 <x-ceplok::button
+                                    theme="primary"
+                                    :dark-mode="$guestButtonDarkMode"
                                     :left-icon="svg('ceplok-o-edit')"
                                     :href="$guestActions['signUp']['href']"
                                     :attributes="(new ComponentAttributeBag($guestActions['signUp']['attributes'] ?? []))->merge(['data-navbar-mobile-guest' => ''])"
+                                    :class="$ambientFilledButton"
                                 >{{ $guestActions['signUp']['label'] }}</x-ceplok::button>
                             @endif
                         </div>
@@ -662,18 +701,46 @@
         </div>
     </dialog>
 
-    @if ($platform === 'back-office' && $hasMobileDrawer)
-        <x-ceplok::drawer
-            id="{{ $id }}-drawer"
-            x-model="drawerOpen"
-            position="right"
-            size="s"
-            eyebrow="MENU"
-            aria-label="Menu"
-            :items="$drawerItems"
-            :dark-mode="$effectiveDark"
-            class="lg:hidden"
-        >
-        </x-ceplok::drawer>
+    @if ($navbarType === 'back-office' && $hasMobileDrawer)
+        @if ($tocItems !== [])
+            <x-ceplok::drawer
+                id="{{ $id }}-drawer"
+                x-model="drawerOpen"
+                position="right"
+                size="s"
+                eyebrow="Menu"
+                aria-label="Menu"
+                :items="$drawerItems"
+                :dark-mode="$effectiveDark"
+                class="lg:hidden"
+            >
+                <x-slot:after-items>
+                    <div @class(['mt-3 pt-3' => $drawerItems !== [], 'border-t border-gray-700' => $drawerItems !== [] && $effectiveDark, 'border-t border-border' => $drawerItems !== [] && ! $effectiveDark])>
+                        <x-ceplok::table-of-contents
+                            :items="$tocItems"
+                            :title="$tableOfContents['label'] ?? 'On this page'"
+                            layout="collapsible"
+                            :dark-mode="$effectiveDark"
+                            x-on:item-click="close()"
+                            class="w-full! bg-transparent!"
+                        />
+                    </div>
+                </x-slot:after-items>
+            </x-ceplok::drawer>
+        @else
+            {{-- Tanpa default slot agar Drawer tetap merender `items`; whitespace
+                 dari blok kondisional tidak boleh dianggap sebagai konten kustom. --}}
+            <x-ceplok::drawer
+                id="{{ $id }}-drawer"
+                x-model="drawerOpen"
+                position="right"
+                size="s"
+                eyebrow="Menu"
+                aria-label="Menu"
+                :items="$drawerItems"
+                :dark-mode="$effectiveDark"
+                class="lg:hidden"
+            />
+        @endif
     @endif
 </div>

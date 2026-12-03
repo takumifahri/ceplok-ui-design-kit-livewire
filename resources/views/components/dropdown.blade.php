@@ -16,7 +16,8 @@
     supaya atribut Popover dan ARIA-nya ikut dari server dan bertahan saat
     Livewire merender ulang.
 
-    Isinya `items` atau `groups` (`id`, `label`, `separator`, `items`). Tiap
+    Isinya tepat satu dari `items`, `groups` (`id`, `label`, `separator`,
+    `items`), atau slot bawaan. Tiap
     item berisi `label`, opsional `description`, `icon` (markup atau nama ikon),
     `href` (dirender sebagai tautan), `tone` (`default` | `danger`), `disabled`,
     dan `attributes` untuk tombolnya, mis. `['wire:click' => 'hapus(3)']`.
@@ -24,9 +25,9 @@
     yang menjadi isi panel.
 
     Begitu satu item memakai `selected`, panel menjadi daftar pilihan
-    (`listbox`) yang ditelusuri dengan panah; semua item lain harus memakainya
-    juga. `selected-when` (ekspresi Alpine) membuat `aria-selected`-nya ikut
-    berganti tanpa render ulang server.
+    (`listbox`)     yang ditelusuri dengan panah; semua item lain harus memakainya juga dan
+    `content-label` wajib menamai listbox. `selected-when` (ekspresi Alpine)
+    membuat `aria-selected`-nya ikut berganti tanpa render ulang server.
 
     `align` mengatur perataan panel; `close-on-select` menentukan apakah item
     generated menutup panel. Event `dropdown-close` menutup isi kustom secara
@@ -52,6 +53,14 @@
     $darkMode = Prop::bool($darkMode, false, 'dropdown', 'dark-mode');
     $panelId ??= filled($attributes->get('id')) ? $attributes->get('id').'-panel' : FieldId::for($attributes, 'dropdown');
 
+    $hasItems = $items !== null;
+    $hasGroups = $groups !== null;
+    $hasChildren = $slot->isNotEmpty();
+
+    if ((int) $hasItems + (int) $hasGroups + (int) $hasChildren !== 1) {
+        Prop::violation('<x-ceplok::dropdown> memerlukan tepat satu sumber isi: `items`, `groups`, atau slot bawaan.');
+    }
+
     $list = collect($groups ?? ($items !== null ? [['id' => 'utama', 'items' => $items]] : []))
         ->map(fn ($group) => [
             'label' => filled($group['label'] ?? null) ? (string) $group['label'] : null,
@@ -60,8 +69,12 @@
         ])
         ->all();
     $allItems = collect($list)->flatMap(fn (array $group) => $group['items']);
-    $hasList = $list !== [];
+    $hasList = $hasItems || $hasGroups;
     $selection = $allItems->contains(fn ($item) => array_key_exists('selected', $item));
+
+    if ($selection && (! is_string($contentLabel) || trim($contentLabel) === '')) {
+        Prop::violation('<x-ceplok::dropdown> memerlukan `content-label` yang tidak kosong ketika item memakai `selected`, karena listbox harus memiliki nama aksesibel.');
+    }
 
     if ($selection && $allItems->contains(fn ($item) => ! array_key_exists('selected', $item) || isset($item['href']))) {
         Prop::violation('<x-ceplok::dropdown> tidak bisa mencampur baris aksi dan baris pilihan. Begitu satu item memakai `selected`, semua item menjadi pilihan (listbox); aksi tombol atau tautan, termasuk item ber-`href`, harus di Dropdown terpisah.');
@@ -77,7 +90,20 @@
     ];
     $base = 'flex w-full items-center gap-3 rounded-md px-4 py-2 text-left text-sm leading-normal font-medium transition-colors';
 
-    $triggerAttributes = ($trigger->attributes ?? new ComponentAttributeBag)->merge([
+    $triggerAttributes = $trigger->attributes ?? new ComponentAttributeBag;
+    if (filled($triggerAttributes->get('href')) || $triggerAttributes->get('as') === 'anchor') {
+        Prop::violation('Slot `trigger` pada <x-ceplok::dropdown> harus menghasilkan native <button>; href atau as="anchor" tidak didukung.');
+        $triggerAttributes = $triggerAttributes->except(['href', 'as']);
+    }
+
+    $protectedTriggerAttributes = [
+        'popovertarget',
+        'popovertargetaction',
+        'aria-expanded',
+        'x-bind:aria-expanded',
+        ...($selection ? ['aria-haspopup', 'aria-controls'] : []),
+    ];
+    $triggerAttributes = $triggerAttributes->except($protectedTriggerAttributes)->merge([
         'popovertarget' => $panelId,
         'popovertargetaction' => 'toggle',
         'aria-expanded' => 'false',

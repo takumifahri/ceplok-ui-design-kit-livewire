@@ -150,6 +150,10 @@ export default function tableOfContents() {
             this.drawerOpen = true;
         },
 
+        toggleCollapsible() {
+            this.drawerOpen = !this.drawerOpen;
+        },
+
         closeDrawer() {
             this.drawerOpen = false;
         },

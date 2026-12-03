@@ -47,7 +47,7 @@
         'mobile' => ['value' => 'text-xs', 'caption' => 'text-xs', 'label' => 'text-xs font-medium', 'prefix' => 'text-xs', 'action' => 'text-xs', 'tooltip' => 'text-xs', 'field' => 'h-9.75', 'actionSize' => 'h-8.5 px-3', 'padding' => 'px-2.5', 'feedback' => 'min-h-4', 'text' => 'text-xs'],
     ];
     $size = $sizes[$platform];
-    $action = 'inline-flex shrink-0 items-center justify-center bg-primary-700 font-medium text-white transition-colors enabled:hover:bg-primary-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50';
+    $action = 'inline-flex shrink-0 items-center justify-center bg-primary-700 font-medium text-white transition-colors enabled:hover:bg-primary-800 in-data-[theme=dark]:bg-primary-800 in-data-[theme=dark]:enabled:hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50';
     $root = $attributes->only(['class', 'wire:key', 'wire:copy-success', 'wire:copy-error', 'x-on:copy-success', 'x-on:copy-error']);
     $describedBy = collect([$hasHelper ? $helperId : null, $attributes->get('aria-describedby')])->filter()->implode(' ');
 @endphp
@@ -90,7 +90,8 @@
                 'min-w-0 flex-1 bg-clipboard-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:pointer-events-none disabled:cursor-not-allowed disabled:select-none',
                 $segmented ? 'text-clipboard-segmented-value' : 'text-clipboard-value',
                 $size['value'],
-                'h-10 px-3' => $segmented,
+                'h-10 px-3' => $segmented && $platform !== 'mobile',
+                'h-9.25 px-3' => $segmented && $platform === 'mobile',
                 'rounded-s-lg' => $segmented && ! $hasPrefix,
                 'rounded-lg border border-clipboard-border' => ! $segmented,
                 $size['field'] => ! $segmented,
@@ -100,7 +101,11 @@
 
         @if ($segmented)
             <div
-                class="relative -me-px flex h-10 shrink-0"
+                @class([
+                    'relative -me-px flex shrink-0',
+                    'h-10' => $platform !== 'mobile',
+                    'h-9.25' => $platform === 'mobile',
+                ])
                 x-on:mouseenter="ceplokHovered = true; if (!ceplokFocusVisible && ceplokMessage !== 'Copied to clipboard.') ceplokTooltipDismissed = false"
                 x-on:mouseleave="ceplokHovered = false"
             >
@@ -113,7 +118,12 @@
                     x-on:pointerdown="ceplokFocusVisible = false"
                     x-on:focus="ceplokFocusVisible = $el.matches(':focus-visible'); if (ceplokFocusVisible && ceplokMessage !== 'Copied to clipboard.') ceplokTooltipDismissed = false"
                     x-on:blur="ceplokFocusVisible = false"
-                    @class([$action, 'relative -top-px h-10.5 w-10.5 rounded-e-lg border-s border-clipboard-border'])
+                    @class([
+                        $action,
+                        'relative -top-px rounded-e-lg border-s border-clipboard-border',
+                        'h-10.5 w-10.5' => $platform !== 'mobile',
+                        'h-9.75 w-10.5' => $platform === 'mobile',
+                    ])
                 >
                     {{ svg('ceplok-o-clipboard', 'relative size-5', ['aria-hidden' => 'true', 'x-show' => "ceplokMessage !== 'Copied to clipboard.'"]) }}
                     {{ svg('ceplok-o-check', 'relative size-5', ['aria-hidden' => 'true', 'x-show' => "ceplokMessage === 'Copied to clipboard.'", 'x-cloak']) }}

@@ -20,6 +20,7 @@
       membuka Drawer dari kanan dengan teks 14px; mulai `lg` daftar biasa 12px.
     - `list`: selalu daftar biasa.
     - `drawer`: selalu tombol + Drawer.
+    - `collapsible`: selalu tombol + daftar inline yang dapat dibuka.
     Drawer-nya `<x-ceplok::drawer>` (`<dialog>` modal yang menutupi layar).
     Dengan `drawer-contained`, Drawer berupa panel biasa yang muncul di dalam
     pembungkus `relative` terdekat, untuk pratinjau di dalam bingkai, mis.
@@ -115,12 +116,15 @@
     $ariaLabel = $attributes->get('aria-label', 'Daftar isi halaman');
 
     $hasDrawer = $layout !== 'list';
-    $drawerTitleId = $hasDrawer ? FieldId::for($attributes, 'table-of-contents').'-drawer-title' : null;
+    $componentId = $hasDrawer ? FieldId::for($attributes, 'table-of-contents') : null;
+    $drawerTitleId = $hasDrawer ? $componentId.'-drawer-title' : null;
+    $collapsibleListId = $layout === 'collapsible' ? $componentId.'-collapsible-list' : null;
 
     $width = match ($layout) {
         'auto' => 'w-full lg:w-52',
         'list' => 'w-52',
         'drawer' => 'w-full',
+        'collapsible' => 'w-full',
     };
 
     // Kelas entri daftar biasa (`inline`, 12px) atau daftar di Drawer (14px
@@ -154,8 +158,9 @@
         <button
             type="button"
             data-toc-trigger
-            x-on:click="openDrawer()"
-            aria-haspopup="dialog"
+            x-on:click="{{ $layout === 'collapsible' ? 'toggleCollapsible()' : 'openDrawer()' }}"
+            @if ($layout !== 'collapsible') aria-haspopup="dialog" @endif
+            @if ($layout === 'collapsible') aria-controls="{{ $collapsibleListId }}" @endif
             aria-expanded="false"
             x-bind:aria-expanded="drawerOpen ? 'true' : 'false'"
             @class([
@@ -165,14 +170,65 @@
         >
             <x-ceplok-o-bars class="size-4 shrink-0 text-content-muted" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">
-                @if ($hasTitle)<span class="sr-only">{{ $title }}: </span>@endif
-                {{-- Diganti Alpine dengan label entri aktif setiap sorotan berpindah. --}}
-                <span data-toc-current>{{ $activeLabel ?? ($hasTitle ? $title : '') }}</span>
+                @if ($layout === 'collapsible')
+                    {{ $hasTitle ? $title : $ariaLabel }}
+                @else
+                    @if ($hasTitle)<span class="sr-only">{{ $title }}: </span>@endif
+                    {{-- Diganti Alpine dengan label entri aktif setiap sorotan berpindah. --}}
+                    <span data-toc-current>{{ $activeLabel ?? ($hasTitle ? $title : '') }}</span>
+                @endif
             </span>
-            <x-ceplok-o-chevron-down class="size-4 shrink-0 text-content-muted" aria-hidden="true" />
+            <x-ceplok-o-chevron-down
+                class="size-4 shrink-0 text-content-muted transition-transform"
+                x-bind:class="{{ $layout === 'collapsible' ? "{ 'rotate-180': drawerOpen }" : '{}' }}"
+                aria-hidden="true"
+            />
         </button>
 
-        @if ($drawerContained)
+        @if ($layout === 'collapsible')
+            <div id="{{ $collapsibleListId }}" hidden x-bind:hidden="! drawerOpen">
+                <ul
+                    data-toc-list="inline"
+                    @if ($maxHeight !== null) style="max-height: {{ $maxHeight }}" @endif
+                    @class([
+                        'relative border-l border-border',
+                        'overflow-y-auto overscroll-contain' => $maxHeight !== null,
+                        'mt-3' => $hasTitle,
+                    ])
+                >
+                    @foreach ($entries as $entry)
+                        @php
+                            $toggle = $entryToggle($entry, 'inline');
+                            $expression = 'active === '.Js::from($entry['id']);
+                        @endphp
+                        <li>
+                            @if ($anchor)
+                                <a
+                                    href="{{ $hrefOf($entry) }}"
+                                    data-id="{{ $entry['id'] }}"
+                                    x-on:click="choose($event, $el.dataset.id)"
+                                    @if ($entry['id'] === $active) aria-current="location" @endif
+                                    x-bind:aria-current="{{ $expression }} ? 'location' : null"
+                                    class="{{ $toggle->classes() }}"
+                                    x-bind:class="{{ $toggle->binding() }}"
+                                >{{ $entry['label'] }}</a>
+                            @else
+                                <button
+                                    type="button"
+                                    data-id="{{ $entry['id'] }}"
+                                    x-on:click="choose($event, $el.dataset.id)"
+                                    @if ($entry['id'] === $active) aria-current="true" @endif
+                                    x-bind:aria-current="{{ $expression }} ? 'true' : null"
+                                    class="{{ $toggle->classes() }}"
+                                    x-bind:class="{{ $toggle->binding() }}"
+                                >{{ $entry['label'] }}</button>
+                            @endif
+                        </li>
+                    @endforeach
+                    <li aria-hidden="true" data-toc-indicator style="display: none" class="{{ $indicatorClass }}" x-bind:class="{ {{ $indicatorAnimation }}: animated.inline }"></li>
+                </ul>
+            </div>
+        @elseif ($drawerContained)
             {{-- Drawer asli memakai <dialog> + showModal(), yang selalu naik ke top
                  layer dan menutupi seluruh layar. Versi ini panel biasa yang
                  menempel di pembungkus `relative` terdekat; header dan body-nya
@@ -324,7 +380,7 @@
         @endif
     @endif
 
-    @if ($layout !== 'drawer')
+    @if ($layout !== 'drawer' && $layout !== 'collapsible')
         <div @class(['hidden lg:block' => $layout === 'auto'])>
             @if ($hasTitle)
                 <p class="text-[11px] leading-4 font-bold tracking-[0.14em] text-content-disabled uppercase">{{ $title }}</p>
