@@ -6,6 +6,7 @@
     use CeplokUi\DesignKit\Enums\ButtonType;
     use CeplokUi\DesignKit\Enums\ButtonVariant;
     use CeplokUi\DesignKit\Support\Content;
+    use CeplokUi\DesignKit\Support\InheritedDarkMode;
     use CeplokUi\DesignKit\Support\Prop;
 @endphp
 
@@ -17,6 +18,11 @@
     diterima sebagai alias transisi; `variant` memilih terisi atau bergaris.
     Ikon di kiri/kanan teks lewat slot `left-icon` / `right-icon`; `icon-only`
     membuat tombol bundar berisi ikon saja — beri `aria-label`.
+
+    `dark-mode` menyesuaikan warnanya untuk permukaan gelap, apa pun `theme`-nya.
+    Bila tidak diisi, Button theme `gray` di sel Table ber-`dark-mode` ikut
+    gelap otomatis; theme berwarna tetap berwarna supaya tombol utama tetap
+    menonjol (lihat InheritedDarkMode).
 
     Dirender sebagai <a> bila `as="anchor"`, atau bila `href` diisi tanpa `as`.
     `type` (bawaan "button") hanya dipasang pada <button>.
@@ -40,10 +46,13 @@
     $size = Prop::oneOf(ButtonSize::class, $size, ButtonSize::Base, 'button', 'size');
     $tone = $tone === null ? null : Prop::oneOf(ButtonTone::class, $tone, ButtonTone::Light, 'button', 'tone');
     // Backward compatibility: tone="dark" diperlakukan seperti dark-mode,
-    // kecuali dark-mode diberikan secara eksplisit.
-    $darkMode = $darkMode === null
-        ? $tone === 'dark'
-        : Prop::bool($darkMode, false, 'button', 'dark-mode');
+    // kecuali dark-mode diberikan secara eksplisit. Tanpa keduanya nilainya
+    // tetap null dulu, supaya Button gray di sel Table bisa ikut gelap (di bawah).
+    $darkMode = match (true) {
+        $darkMode !== null => Prop::bool($darkMode, false, 'button', 'dark-mode'),
+        $tone === 'dark' => true,
+        default => null,
+    };
     // Theme sengaja boleh null: di light mode ia tetap terlihat primary,
     // sedangkan di dark mode ketiadaan theme memilih fallback putih. Theme di
     // luar enam bawaan juga jatuh ke putih di dark mode (filled maupun
@@ -51,6 +60,7 @@
     $unknownDarkTheme = $darkMode && is_scalar($theme) && ButtonTheme::tryFrom((string) $theme) === null;
     $theme = $theme === null || $unknownDarkTheme ? null : Prop::oneOf(ButtonTheme::class, $theme, ButtonTheme::Primary, 'button', 'theme');
     $iconOnly = Prop::bool($iconOnly, false, 'button', 'icon-only');
+    $darkMode ??= $theme === 'gray' && InheritedDarkMode::current();
     $anchor = $as === null
         ? filled($attributes->get('href'))
         : Prop::oneOf(ButtonAs::class, $as, ButtonAs::Button, 'button', 'as') === 'anchor';

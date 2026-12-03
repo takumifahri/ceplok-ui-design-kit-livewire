@@ -10,6 +10,11 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
 ### Ditambahkan
 
+- `table`: kunci kolom `max-width`, mis. diisi lebar kolom dari desain
+  (`'16rem'`), sama dengan `maxWidth` di kit React. Teks yang lebih panjang
+  turun baris, paling banyak 2 baris, lalu dipotong "…". Teks lengkapnya
+  disalin ke `title` bila isinya teks biasa, jadi muncul saat kursor
+  diarahkan. Tidak berlaku untuk kolom `actions`, `image`, dan `file`.
 - `table-of-contents`: menambahkan layout `collapsible` setara kit React,
   berupa trigger dengan daftar inline tanpa dialog.
 - `navbar`: menyelaraskan dukungan `table-of-contents` khusus Back Office,
@@ -44,6 +49,83 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 - `sidebar`: kunci `attributes` pada `user` meneruskan atribut ke area
   profil, mis. `['wire:click' => 'bukaProfil']`, padanan `user.onClick` di
   kit React.
+- `table` otomatis `compact` di mobile, sama dengan kit React: bila lebar
+  tabel di bawah 640px, tabel memakai rupa `compact` apa pun nilai `size`.
+  Yang diukur lebar tabel, bukan lebar layar. Di kit Livewire ini diatur
+  container query (`@max-[638px]:`), bukan render ulang.
+- `table-image`: prop `caption-class` (khusus Livewire) membungkus caption di
+  bawah gambar kecil dengan `<span>` berkelas itu.
+- `table` punya prop `dark-mode`, sama dengan kit React. Prop ini memasang
+  `data-theme="dark"` di tabel.
+  - Toolbar berlatar gray-800, header gray-600, footer gray-700.
+  - Baris gray-700. Dengan `striped`, baris mulai dari gray-700 lalu gray-800.
+  - Di bawah 640px toolbar, baris, dan footer gray-800; header tetap gray-600.
+    Penandanya `data-table-mobile`, dipasang plugin Alpine setelah lebar tabel
+    diukur.
+  - Pagination, tombol Filter, dan Dropdown ikut gelap.
+- Token baru `--color-table-*` (disalin dari kit React). Semua warna Table kini
+  dari token ini, dengan nilai terang dan gelap. Timpa di CSS project bila
+  perlu, mis. `[data-theme='dark'] { --color-table-toolbar: #1f2a37; }`.
+- `button` punya prop `dark-mode` untuk permukaan gelap, sama dengan kit React:
+  filled menjadi gray-50 dengan teks gray-700; outline bergaris gray-50 (tone
+  light) atau gray-500 (tone dark).
+- Badge dan Button theme `gray` di sel `table` ber-`dark-mode` ikut gelap tanpa
+  perlu diberi `dark-mode` sendiri. `dark-mode` yang diisi langsung tetap
+  menang, termasuk `false`. Berbeda dari React: tombol di slot `actions`
+  dirender Blade sebelum badan Table, jadi tombol gray di toolbar perlu
+  `dark-mode` sendiri.
+
+### Diubah
+
+- `footer` memakai token komponen `--color-footer-*` (`footer-surface`,
+  `footer-content`, `footer-content-hover`, `footer-social`, `footer-divider`)
+  sebagai ganti warna mentah, sama dengan kit React. Tampilannya tidak berubah;
+  warna footer kini bisa ditimpa lewat token di CSS aplikasi.
+- Tampilan mobile `table` (lebar tabel di bawah 576px), sama dengan kit
+  React:
+  - Toolbar: kotak pencarian satu baris penuh, lalu tombol dua per baris
+    dengan lebar sama. Tombol ganjil terakhir melebar penuh. Mulai 576px
+    kembali satu baris. Pembungkus slot `actions` kini `contents` di tabel
+    sempit, jadi tombolnya langsung ikut tata letak toolbar.
+  - Footer: pemilih jumlah baris dan Pagination rata tengah, sebelumnya rata
+    kiri.
+- Toolbar `table` mulai 576px: kotak cari kini mengisi sisa ruang sampai 22rem
+  dan boleh menyempit sampai 10rem (sebelumnya selalu minimal 22rem), supaya
+  pencarian, Filter Data, dan tombol aksi tetap sebaris di tabel selebar
+  ±800px, sama dengan kit React.
+- **Footer `table` disusun ulang** (memutus tampilan lama), sama dengan kit
+  React:
+  - Pemilih jumlah baris di kiri, Pagination di kanan.
+  - Labelnya kini "Menampilkan [n] Data", sebelumnya "Baris per halaman".
+  - Tombol pemilih jumlah baris kini berlatar abu-abu tanpa garis.
+  - Ringkasan "Menampilkan 1–10 dari 50 data" tidak tampil lagi, jadi
+    `pagination.summary` belum berpengaruh.
+- Warna gelap `pagination` (`dark-mode`), sama dengan kit React: kotak nomor
+  gray-700 dengan garis gray-600, sebelumnya gray-800 dengan garis gray-700.
+  Halaman aktif tema `primary` kini primary-900, `purple` kini purple-900,
+  `default` kini gray-600.
+- `table`: tombol aksi baris theme `gray` tone `dark` outline kini bergaris
+  gray-500, sebelumnya gray-700, sama dengan kit React.
+- `table` ber-`dark-mode`: tombol aksi baris `variant` outline kini putih
+  (garis dan teks gray-50, hover berlatar putih dengan teks gray-700),
+  mengikuti Button `dark-mode`. Sebelumnya memakai warna theme-nya, mis.
+  primary-700 yang nyaris tak terbaca di baris gray-700. Tombol filled tidak
+  berubah. Sama dengan kit React.
+- Kolom otomatis `table` (tanpa `columns`) kini rata kiri, judul maupun isi
+  selnya. Sebelumnya isi sel di tengah sementara judulnya di kiri. Sama dengan
+  kit React.
+- Kotak cari toolbar `table` kini komponen `search` (platform `compact`,
+  tanpa tombol), bukan kotak buatan sendiri. Rupanya mengikuti Search: tinggi
+  37px (sebelumnya 40px), latar token `search-field-surface`, garis fokus
+  primary-500 tanpa ring, dan disabled berlatar `field-disabled` (sebelumnya
+  diredupkan `opacity-60`). Atribut di `search` tetap diteruskan ke `<input>`,
+  `class` ke pembungkusnya. Sama dengan kit React.
+- Checkbox di panel Filter Data `table` kini platform `default` (kotak 16px,
+  label 14px) di tabel lebar, dan ukuran `mobile` (kotak 14px, label 12px) di
+  rupa mobile (`data-table-mobile`, tabel di bawah 640px). Sebelumnya selalu
+  `mobile`. Sama dengan kit React.
+- Bawaan `dark-mode` pada `badge` kini `null` (ikut Table bila di dalam sel
+  Table, selain itu terang). Nilai yang diisi langsung berperilaku sama.
 - `sidebar`: item dropdown profil menerima `attributes` (padanan `onClick`,
   mis. `['wire:click' => 'logout']`), `target`, dan `rel`, setara kit React.
   `x-on:click` milik pemakai dijalankan sebelum menu ditutup, dan item
@@ -228,6 +310,8 @@ dan versinya mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   sebelum tampil.
 - `navbar`: menghapus auto-margin tambahan pada kelompok identity desktop agar
   jarak menu ke tombol notifikasi mengikuti layout kit React.
+- `table`: pemilih jumlah baris tidak lagi mencetak atribut HTML `attached`
+  yang tersisa dari prop lama Dropdown (sudah dihapus).
 - `search`: garis tipis `ring-gray-500` mode gelap pada Search berkategori
   kini terlihat utuh. Ring dilukis di lapisan `::after` di atas kategori dan
   field (tanpa tombol cari) dan disembunyikan saat fokus. Search polos juga
